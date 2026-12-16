@@ -1,0 +1,2738 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云养鱼 · 原型 v0.1</title>
+<style>
+:root{
+  --bg:#08101d; --panel:#101b2e; --panel2:#14223a; --line:#22314d;
+  --text:#e7eefc; --muted:#8ea3c7; --accent:#38bdf8; --gold:#fbbf24;
+  --ok:#34d399; --warn:#f59e0b; --bad:#f87171;
+  --bar-growth:#38bdf8; --bar-satiety:#f59e0b; --bar-mood:#a78bfa; --bar-health:#34d399;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(56,189,248,.15), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(168,85,247,.12), transparent 60%),
+    var(--bg);
+  color:var(--text); min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+.app{max-width:1280px;margin:0 auto;padding:14px 16px 40px}
+header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 0 14px}
+.brand{display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:20px;letter-spacing:.5px}
+.brand .ver{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);padding:2px 7px;border-radius:999px}
+.hud{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;background:#182740;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700}
+.pill.coins{color:var(--gold);border-color:#5b4a1e;background:linear-gradient(180deg,#2a2312,#1a160c)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 348px;gap:16px;align-items:start}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}}
+
+.btn{
+  appearance:none;border:1px solid var(--line);background:#16243c;color:var(--text);
+  border-radius:12px;padding:9px 12px;font:inherit;font-weight:650;font-size:13px;cursor:pointer;
+  transition:transform .12s, border-color .12s, background .12s, opacity .12s;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn:hover:not(:disabled){border-color:#3b5583;background:#1b2c48;transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,#38bdf8,#0ea5e9);border-color:#7dd3fc;color:#052033}
+.btn.primary:hover:not(:disabled){background:linear-gradient(180deg,#7dd3fc,#38bdf8)}
+.btn.gold{background:linear-gradient(180deg,#fde68a,#f59e0b);border-color:#fcd34d;color:#3b2400}
+.btn.ghost{background:transparent}
+.btn.small{padding:5px 10px;border-radius:9px;font-size:12px}
+.btn.act{flex:1;min-width:112px;flex-direction:column;gap:1px;padding:10px 8px;line-height:1.2;font-size:13px}
+.btn.act small{font-weight:500;font-size:11px;opacity:.78}
+.btn.act.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.18) inset}
+
+.tank-wrap{position:relative}
+.tank{
+  position:relative;aspect-ratio:16/9.6;border-radius:22px;overflow:hidden;
+  border:1px solid rgba(148,197,255,.38);
+  background:linear-gradient(180deg,#1e88a8 0%,#0e5f80 36%,#0a3f5c 70%,#072c42 100%);
+  box-shadow:inset 0 0 70px rgba(56,189,248,.2), inset 0 2px 0 rgba(255,255,255,.25), 0 26px 60px rgba(0,0,0,.55), 0 0 0 7px rgba(255,255,255,.035);
+  isolation:isolate;
+  user-select:none;
+}
+.tank.size-small{aspect-ratio:16/9.6}
+.tank.size-medium{aspect-ratio:16/10.8}
+.tank.size-large{aspect-ratio:16/12.2}
+.tank.drop-active{box-shadow:0 0 0 3px rgba(56,189,248,.85), inset 0 0 70px rgba(56,189,248,.3), 0 26px 60px rgba(0,0,0,.55)}
+.tank-drop-hint{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);z-index:12;pointer-events:none;background:rgba(8,20,38,.85);border:1px dashed rgba(125,211,252,.75);color:#cfe3ff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;opacity:0;transition:opacity .15s;white-space:nowrap}
+.tank.drop-active .tank-drop-hint{opacity:1}
+.tank .light-beam{
+  position:absolute;left:50%;top:0;width:78%;height:98%;transform:translateX(-50%);
+  clip-path:polygon(34% 0,66% 0,98% 100%,2% 100%);
+  background:linear-gradient(180deg,rgba(255,246,196,.34),rgba(255,246,196,.08) 68%,transparent);
+  mix-blend-mode:screen;opacity:0;transition:opacity .5s;z-index:2;pointer-events:none;
+}
+.water-surface{
+  position:absolute;top:6.5%;left:-8%;width:116%;height:22px;border-radius:50%;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 45%,rgba(255,255,255,.35),rgba(255,255,255,.06) 55%,transparent 72%);
+  filter:blur(1px);animation:wave 7s ease-in-out infinite alternate;
+}
+.water-surface::after{
+  content:"";position:absolute;left:6%;right:6%;top:52%;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+}
+@keyframes wave{from{transform:translateX(-2.5%)}to{transform:translateX(2.5%)}}
+.substrate{
+  position:absolute;left:0;right:0;bottom:0;height:13.5%;z-index:3;
+  background:
+    radial-gradient(circle at 12% 34%,rgba(255,255,255,.3) 0 2px,transparent 3px),
+    radial-gradient(circle at 28% 66%,rgba(0,0,0,.18) 0 2.5px,transparent 3.5px),
+    radial-gradient(circle at 52% 28%,rgba(255,255,255,.25) 0 2px,transparent 3px),
+    radial-gradient(circle at 71% 62%,rgba(0,0,0,.15) 0 2px,transparent 3px),
+    radial-gradient(circle at 88% 40%,rgba(255,255,255,.22) 0 2px,transparent 3px),
+    linear-gradient(180deg,#d8bd92 0%,#b39062 45%,#7c5e3a 100%);
+  border-top:2px solid rgba(255,255,255,.2);
+  box-shadow:0 -8px 20px rgba(0,0,0,.25) inset;
+}
+.decor-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+.decor{position:absolute;bottom:11.5%;transform:translateX(-50%);filter:drop-shadow(0 8px 8px rgba(0,0,0,.35))}
+.decor svg{display:block;transform-origin:50% 100%;animation:sway 4.6s ease-in-out infinite alternate}
+.decor.decor-static svg{animation:none}
+@keyframes sway{from{transform:rotate(-2.2deg)}to{transform:rotate(2.2deg)}}
+.equip-layer{position:absolute;inset:0;z-index:4;pointer-events:none}
+.eq{position:absolute;transform:translateX(-50%);filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.eq.bottom{bottom:11.5%}
+.eq.top{top:2.5%}
+.fish-layer{position:absolute;inset:0;z-index:5}
+.fish{
+  position:absolute;width:106px;height:68px;cursor:pointer;will-change:left,top,transform;
+  transition:opacity .4s;filter:drop-shadow(0 5px 6px rgba(0,0,0,.38));
+}
+.fish svg{display:block;width:100%;height:100%;overflow:visible}
+.fish .tail{transform-box:fill-box;transform-origin:100% 50%;animation:tailWag .6s ease-in-out infinite alternate}
+.fish .fin-pect{transform-box:fill-box;transform-origin:0% 50%;animation:finFlap 1s ease-in-out infinite alternate}
+.fish .fin-dorsal{transform-box:fill-box;transform-origin:50% 100%;animation:dorsalWave 1.7s ease-in-out infinite alternate}
+.fish[data-type="zebrafish"] .tail{animation-duration:.3s}
+.fish[data-type="zebrafish"] .fin-pect{animation-duration:.5s}
+.fish[data-type="betta"] .tail{animation-duration:.95s}
+.fish[data-type="betta"] .fin-dorsal{animation-duration:2.3s}
+.fish[data-type="betta"] .fin-pect{animation-duration:1.5s}
+.fish.is-sleep{opacity:.66}
+.fish.is-sleep .tail,.fish.is-sick .tail{animation-duration:1.9s}
+.fish.is-sleep .fin-pect,.fish.is-sick .fin-pect{animation-duration:2.5s}
+.fish.is-sick svg{filter:saturate(.45) brightness(.78)}
+.fish.is-sick::after{
+  content:"";position:absolute;inset:8px 10px;pointer-events:none;border-radius:50%;
+  background-image:radial-gradient(circle,#fff 0 1.9px,transparent 2.5px),radial-gradient(circle,#fff 0 1.5px,transparent 2.1px);
+  background-size:18px 15px,24px 19px;background-position:4px 6px,11px 2px;opacity:.92;
+}
+@keyframes tailWag{from{transform:rotate(-9deg) skewY(-2deg)}to{transform:rotate(9deg) skewY(2deg)}}
+@keyframes finFlap{from{transform:rotate(-12deg)}to{transform:rotate(14deg)}}
+@keyframes dorsalWave{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+.fish-bag-layer{position:absolute;inset:0;z-index:6;pointer-events:none}
+.fish-bag{position:absolute;transform:translate(-50%,-50%);width:62px;height:88px;pointer-events:auto;cursor:pointer;animation:bagBob 3s ease-in-out infinite alternate;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+@keyframes bagBob{from{transform:translate(-50%,-50%) rotate(-3deg)}to{transform:translate(-50%,calc(-50% - 4px)) rotate(3deg)}}
+.fish-bag .bag-plastic{position:relative;width:100%;height:100%;border-radius:42% 42% 46% 46%/26% 26% 50% 50%;background:linear-gradient(160deg,rgba(224,242,254,.34),rgba(125,211,252,.16) 55%,rgba(56,189,248,.28));border:1.5px solid rgba(224,242,254,.6);box-shadow:inset 0 0 12px rgba(255,255,255,.25),inset -6px -8px 14px rgba(56,189,248,.18);overflow:hidden}
+.fish-bag .bag-water{position:absolute;left:4%;right:4%;bottom:4%;height:66%;border-radius:36% 36% 44% 44%/22% 22% 48% 48%;background:linear-gradient(180deg,rgba(56,189,248,.5),rgba(14,116,144,.62));border-top:2px solid rgba(255,255,255,.5)}
+.fish-bag .bag-neck{position:absolute;left:50%;top:-8px;transform:translateX(-50%);width:22px;height:14px;border-radius:4px;background:rgba(224,242,254,.5);border:1.5px solid rgba(224,242,254,.75);z-index:1}
+.fish-bag .bag-tie{position:absolute;left:50%;top:2px;transform:translateX(-50%);width:30px;height:5px;border-radius:3px;background:#f59e0b;box-shadow:0 1px 0 #b45309;z-index:2}
+.fish-bag .bag-fish{position:absolute;left:50%;top:56%;width:44px;height:30px;transform:translate(-50%,-50%);z-index:2}
+.fish-bag .bag-fish svg{width:100%;height:100%;display:block;overflow:visible}
+.fish-bag .bag-fish .tail{transform-box:fill-box;transform-origin:100% 50%;animation:tailWag 1.7s ease-in-out infinite alternate}
+.fish-bag .bag-fish .fin-pect{transform-box:fill-box;transform-origin:0% 50%;animation:finFlap 2.2s ease-in-out infinite alternate}
+.fish-bag .bag-fish .fin-dorsal{transform-box:fill-box;transform-origin:50% 100%;animation:dorsalWave 2.8s ease-in-out infinite alternate}
+.fish-bag .bag-tag{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;white-space:nowrap;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(6,16,32,.72);border:1px solid rgba(148,197,255,.3);color:#cfe3ff}
+.fish-bag.thermo-ready .bag-tag{color:#86efac;border-color:#1f5c46}
+.fish-bag.selected{filter:drop-shadow(0 0 10px rgba(56,189,248,.9))}
+.bag-popover{position:absolute;left:12px;bottom:12px;z-index:40;width:230px;background:rgba(13,24,42,.97);border:1px solid #35507d;border-radius:14px;padding:10px 12px;box-shadow:0 16px 40px rgba(0,0,0,.55);font-size:12px}
+.bag-popover.hidden{display:none}
+.bag-popover h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:6px}
+.bag-popover h4 .icon-btn{margin-left:auto;width:24px;height:24px;font-size:11px;border-radius:8px}
+.bp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#a9bbd9;margin:3px 0}
+.bp-row b{color:#e7eefc}
+.bp-bar{height:6px;border-radius:99px;background:#0c1626;overflow:hidden;margin:4px 0 6px}
+.bp-bar>i{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#34d399);border-radius:99px;transition:width .3s}
+.bp-pips{display:flex;gap:5px;align-items:center}
+.bp-pip{width:16px;height:6px;border-radius:99px;background:#22314d}
+.bp-pip.on{background:#38bdf8}
+.bp-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.bp-actions .btn{flex:1;min-width:64px;font-size:11.5px;padding:6px 8px;border-radius:9px}
+.fx-layer{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+.clarity-veil{
+  position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .8s;
+  background:radial-gradient(circle at 50% 45%,rgba(126,158,82,.55),rgba(52,86,48,.9));
+}
+.night-veil{
+  position:absolute;inset:0;z-index:9;pointer-events:none;opacity:.42;transition:opacity .6s;
+  background:linear-gradient(180deg,rgba(3,9,22,.88),rgba(3,9,22,.62));
+}
+.glass-highlight{
+  position:absolute;inset:0;z-index:10;pointer-events:none;border-radius:22px;
+  background:
+    linear-gradient(112deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.06) 10%,transparent 20%),
+    linear-gradient(180deg,rgba(255,255,255,.14),transparent 12%),
+    radial-gradient(120% 60% at 50% 108%,rgba(0,0,0,.35),transparent 60%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);
+}
+.tank-label{
+  position:absolute;top:10px;left:12px;z-index:11;font-size:12px;font-weight:700;
+  background:rgba(6,16,32,.55);border:1px solid rgba(148,197,255,.25);padding:4px 10px;border-radius:999px;backdrop-filter:blur(4px);
+}
+.coin-bubble{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;
+  background:linear-gradient(180deg,#fde68a,#f59e0b);color:#3b2400;font-weight:800;font-size:12px;
+  border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:3px 9px;white-space:nowrap;
+  box-shadow:0 4px 12px rgba(0,0,0,.35),0 0 0 3px rgba(251,191,36,.22);
+  animation:coinBob 1.5s ease-in-out infinite alternate;
+}
+@keyframes coinBob{from{transform:translate(-50%,-50%)}to{transform:translate(-50%,calc(-50% - 5px))}}
+.float-text{
+  position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:16px;color:#fff;
+  text-shadow:0 2px 6px rgba(0,0,0,.65);pointer-events:none;white-space:nowrap;z-index:8;
+  animation:floatUp 1.25s ease-out forwards;
+}
+.float-text.gold{color:#fde68a}.float-text.bad{color:#fca5a5}.float-text.blue{color:#93c5fd}.float-text.small{font-size:13px}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-165%) scale(1)}}
+.food-pellet{
+  position:absolute;top:8%;width:7px;height:7px;border-radius:50%;background:#fcd34d;
+  box-shadow:0 0 7px rgba(252,211,77,.7);animation:drop 1.15s ease-in forwards;z-index:6;
+}
+.food-pellet.premium{background:#fb7185;box-shadow:0 0 7px rgba(251,113,133,.7)}
+@keyframes drop{0%{top:8%;opacity:0}12%{opacity:1}82%{opacity:1}100%{top:68%;opacity:0}}
+.bubble{
+  position:absolute;bottom:12%;border-radius:50%;z-index:6;opacity:.75;pointer-events:none;
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.9),rgba(255,255,255,.1) 60%,rgba(255,255,255,.3));
+  animation:rise linear forwards;
+}
+@keyframes rise{from{transform:translateY(0);opacity:.72}to{transform:translateY(-440px);opacity:0}}
+
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.badge{font-size:11.5px;color:#b8c9e8;background:#111d31;border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.tip-line{margin-top:8px;font-size:12.5px;color:#9fb4d8;line-height:1.5;min-height:20px}
+.tip-line b{color:var(--accent)}
+
+.action-bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.panel h3{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:1.2px;color:var(--muted);text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.panel h3 small{margin-left:auto;font-weight:600;letter-spacing:0;color:#6f86ab;font-size:11px}
+
+.param-chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pchip{
+  appearance:none;text-align:left;cursor:pointer;font:inherit;color:var(--text);
+  background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 11px;
+  display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:baseline;transition:.15s;
+}
+.pchip:hover{border-color:#3b5583}
+.pchip span{font-size:11.5px;color:var(--muted)}
+.pchip b{font-size:17px;font-weight:800;letter-spacing:.2px}
+.pchip .hint{grid-column:1/-1;font-style:normal;font-size:10.5px;color:#6f86ab}
+.pchip.warn{border-color:#7a4a12;background:#231a10}
+.pchip.warn b{color:var(--warn)}
+.pchip.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.18) inset}
+.param-detail{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;font-size:12px}
+.param-detail.hidden{display:none}
+.pdetail-title{font-weight:800;font-size:13px;margin-bottom:6px;color:#cfe3ff}
+.prow{display:flex;justify-content:space-between;gap:10px;padding:3px 0;color:#a9bbd9}
+.prow b{font-weight:700;color:var(--text);white-space:nowrap}
+.prow.total{border-top:1px solid var(--line);margin-top:4px;padding-top:6px;color:var(--text);font-weight:700}
+.pnote{margin-top:7px;color:#7f95b9;font-size:11.5px;line-height:1.55}
+.up{color:var(--ok)!important}.down{color:#fb923c!important}
+
+.fish-list{display:flex;flex-direction:column;gap:9px}
+.fish-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.fish-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.fish-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 2px rgba(255,255,255,.12)}
+.fish-species{font-size:11px;color:var(--muted)}
+.fish-tags{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:#9fb4d8}
+.tag.ok{color:#6ee7b7;border-color:#1f5c46;background:#0c2a22}
+.tag.bad{color:#fca5a5;border-color:#6b2323;background:#2a1010}
+.tag.warn{color:#fcd34d;border-color:#6b5416;background:#2a2210}
+.tag.info{color:#93c5fd;border-color:#27436b;background:#0f1f33}
+.bar-row{display:flex;align-items:center;gap:7px;margin:3px 0;font-size:11px;color:#9fb4d8}
+.bar-label{width:30px;flex:0 0 auto}
+.bar-track{flex:1;height:6px;border-radius:99px;background:#0c1626;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;transition:width .6s}
+.bar-val{width:40px;text-align:right;flex:0 0 auto;color:#cbd9f2;font-variant-numeric:tabular-nums}
+.fish-pending{margin-top:5px;font-size:11px;color:var(--gold)}
+.empty{font-size:12px;color:#6f86ab;padding:4px 0}
+
+.log-list{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#9fb4d8}
+.log-row{display:flex;gap:8px;line-height:1.45}
+.log-row span{color:#5f7699;flex:0 0 auto;font-variant-numeric:tabular-nums}
+
+/* Modals */
+.modal-overlay{position:fixed;inset:0;background:rgba(4,10,22,.74);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
+.modal-overlay.hidden{display:none}
+.modal{width:min(940px,100%);max-height:90vh;overflow:auto;background:#0f1a2d;border:1px solid #2b3f63;border-radius:18px;padding:16px 18px;box-shadow:0 30px 80px rgba(0,0,0,.62)}
+.modal.small{width:min(440px,100%)}
+.modal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.modal-head h3{margin:0;font-size:17px;font-weight:800}
+.modal-head .shop-coins{margin-left:auto;font-weight:800;color:var(--gold);font-size:15px}
+.icon-btn{margin-left:auto;appearance:none;background:#182740;border:1px solid var(--line);color:var(--text);width:32px;height:32px;border-radius:10px;cursor:pointer;font-size:14px}
+.shop-coins + .icon-btn{margin-left:6px}
+.modal-foot{margin-top:12px;font-size:11.5px;color:#6f86ab}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{appearance:none;border:1px solid var(--line);background:#132138;color:#a9bbd9;border-radius:999px;padding:6px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.tab.active{background:linear-gradient(180deg,#38bdf8,#0ea5e9);color:#052033;border-color:#7dd3fc}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;min-height:172px}
+.card.disabled{opacity:.62}
+.card-icon{font-size:24px;line-height:1}
+.card-title{font-weight:800;font-size:14px}
+.card-desc{font-size:11.5px;color:#93a8ca;line-height:1.5;flex:1}
+.stock{font-size:11px;color:#7f95b9}
+.card-foot{display:flex;align-items:center;gap:8px;margin-top:2px}
+.price{font-weight:800;color:var(--gold);font-size:13px}
+.price.muted{color:#6f86ab;font-weight:600;font-size:11.5px}
+.buy-btn{margin-left:auto;font-size:12px;padding:7px 10px;border-radius:10px;line-height:1.2;text-align:center}
+.installed{background:#0d182a;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.inst-title{font-size:11.5px;color:var(--muted);margin:4px 0 6px;font-weight:700}
+.inst-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.inst{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;background:#15253f;border:1px solid var(--line);border-radius:999px;padding:4px 8px 4px 10px}
+.mini-btn{appearance:none;border:1px solid #3b5583;background:#1b2c48;color:#b8c9e8;border-radius:999px;font-size:10.5px;padding:1px 7px;cursor:pointer}
+.mini-btn:hover{border-color:#6b8bc4;color:#fff}
+
+.bag-list{display:flex;flex-direction:column;gap:8px}
+.bag-row{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.bag-icon{font-size:20px;flex:0 0 auto}
+.bag-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.bag-main b{font-size:13px}
+.bag-main small{font-size:11px;color:#93a8ca;line-height:1.4}
+.bag-main small.muted{color:#f59e0b}
+.bag-stock{font-weight:800;color:#cbd9f2;font-size:13px;flex:0 0 auto}
+.bag-row .btn{flex:0 0 auto}
+
+.confirm-text{font-size:13px;color:#b8c9e8;line-height:1.65;margin:0 0 14px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.replace-list{display:flex;flex-direction:column;gap:8px}
+
+.report .muted{color:#8ea3c7;font-size:12.5px;margin:0 0 10px}
+.go-ready{background:#0d182a;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:12.5px;line-height:1.6}
+.go-ready .checks{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.chk{font-size:11.5px;border-radius:999px;padding:2px 9px;border:1px solid var(--line)}
+.chk.ok{color:#6ee7b7;border-color:#1f5c46}
+.chk.bad{color:#fca5a5;border-color:#6b2323}
+.ok{color:var(--ok)}.warn{color:var(--warn)}
+.report-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:12.5px;color:#b8c9e8;margin-bottom:12px}
+.report-grid em{font-style:normal;font-weight:700;margin-left:4px}
+.report-grid em.up{color:var(--ok)}.report-grid em.down{color:#fb923c}
+.report-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px}
+.report-table th,.report-table td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);color:#b8c9e8}
+.report-table th{color:#7f95b9;font-weight:700;font-size:11px}
+.report-events{margin:0 0 8px;padding-left:18px;font-size:12px;color:#cbd9f2;line-height:1.7}
+.gold{color:var(--gold)}
+
+.toast-wrap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:200;pointer-events:none}
+.toast{background:#1a2a45;border:1px solid #3b5583;color:#e7eefc;font-size:12.5px;font-weight:650;padding:9px 16px;border-radius:999px;box-shadow:0 12px 30px rgba(0,0,0,.45);animation:toastIn .2s ease-out;max-width:86vw}
+.toast.ok{border-color:#1f6b53;background:#0f2a23;color:#a7f3d0}
+.toast.warn{border-color:#7a4a12;background:#2a1f0e;color:#fde68a}
+.toast.out{opacity:0;transition:opacity .35s}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(376px,94vw);z-index:90;background:#0e1a2c;border-left:1px solid #2b3f63;box-shadow:-24px 0 60px rgba(0,0,0,.5);display:flex;flex-direction:column;animation:drawerIn .2s ease-out}
+.drawer.hidden{display:none}
+@keyframes drawerIn{from{transform:translateX(30px);opacity:.4}to{transform:translateX(0);opacity:1}}
+.drawer-head{display:flex;align-items:center;gap:8px;padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.drawer-head h3{margin:0;font-size:15px}
+.drawer-hint{font-size:10.5px;color:#7f95b9;border:1px dashed #35507d;border-radius:999px;padding:2px 8px}
+.drawer-head .icon-btn{margin-left:auto}
+.drawer-body{flex:1;overflow:auto;padding:12px 14px 30px;display:flex;flex-direction:column;gap:14px}
+.dsec-title{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--muted);text-transform:uppercase;display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.dsec-title small{font-weight:600;letter-spacing:0;color:#6f86ab;font-size:10.5px;margin-left:auto}
+.dlist{display:flex;flex-direction:column;gap:6px}
+.ditem{display:flex;align-items:center;gap:9px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:grab;transition:.12s;user-select:none}
+.ditem:hover{border-color:#3b5583;transform:translateY(-1px)}
+.ditem:active{cursor:grabbing}
+.ditem.static{cursor:default}
+.ditem.static:hover{transform:none;border-color:var(--line)}
+.ditem .di-icon{font-size:20px;flex:0 0 auto;width:26px;text-align:center}
+.ditem .di-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ditem .di-main b{font-size:12.5px}
+.ditem .di-main small{font-size:10.5px;color:#93a8ca;line-height:1.35}
+.ditem .di-count{font-size:11.5px;font-weight:700;color:#cbd9f2;flex:0 0 auto}
+.ditem .mini-btn{flex:0 0 auto}
+.ditem.drag-ghost{opacity:.45}
+.dempty{font-size:11.5px;color:#6f86ab;padding:2px 0}
+.tank-picker{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tsize{flex:1;min-width:150px;appearance:none;text-align:left;cursor:pointer;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;display:flex;flex-direction:column;gap:2px}
+.tsize:hover{border-color:#3b5583}
+.tsize.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(56,189,248,.16) inset;background:#12263f}
+.tsize b{font-size:13.5px}
+.tsize span{font-size:11px;color:var(--muted)}
+.tsize em{font-style:normal;font-size:10.5px;color:var(--gold);font-weight:700}
+.tank-preview{display:flex;gap:16px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;flex-wrap:wrap}
+.tank-figure{flex:0 0 auto;display:flex;align-items:flex-end;justify-content:center}
+.tank-figure .fig-tank{position:relative;border-radius:8px 8px 10px 10px;border:1.5px solid rgba(148,197,255,.5);background:linear-gradient(180deg,#1e88a8,#0a3f5c);box-shadow:inset 0 6px 12px rgba(255,255,255,.18), 0 8px 18px rgba(0,0,0,.4);overflow:hidden}
+.tank-figure .fig-tank::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16%;background:linear-gradient(180deg,#d8bd92,#8b6f47)}
+.tank-figure .fig-tank.small{width:96px;height:68px}
+.tank-figure .fig-tank.medium{width:132px;height:88px}
+.tank-figure .fig-tank.large{width:168px;height:104px}
+.tank-preview .tp-main{flex:1;min-width:190px}
+.tank-preview h4{margin:0 0 4px;font-size:15px}
+.tank-preview .tp-specs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
+.tp-spec{font-size:11px;color:#b8c9e8;background:#0f1c31;border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.tank-preview .tp-foot{display:flex;align-items:center;gap:10px}
+.tank-preview .tp-foot .buy-btn{margin-left:auto}
+@media (max-width:620px){
+  .pchip b{font-size:15px}
+  .fish{width:84px;height:54px}
+  .report-grid{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">🐠 云养鱼 <span class="ver">原型 v0.1 · 设计演示</span></div>
+    <div class="hud">
+      <div class="pill coins">🪙 <b id="coins">0</b></div>
+      <button class="btn primary" id="btnShop">🛒 商店</button>
+      <button class="btn" id="btnBag">🎒 背包</button>
+      <button class="btn gold" id="btnAddCoins" title="测试用：加 100 金币">💰 +100</button>
+      <button class="btn ghost" id="btnFast">⏩ 快进 2h</button>
+      <button class="btn ghost" id="btnReset">重开</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section>
+      <div class="tank-wrap">
+        <div class="tank" id="tank">
+          <div class="light-beam" id="lightBeam"></div>
+          <div class="water-surface"></div>
+          <div class="substrate"></div>
+          <div class="decor-layer" id="decorLayer"></div>
+          <div class="equip-layer" id="equipLayer"></div>
+          <div class="fish-layer" id="fishLayer"></div>
+          <div class="fish-bag-layer" id="fishBagLayer"></div>
+          <div class="fx-layer" id="fxLayer"></div>
+          <div class="clarity-veil" id="clarityVeil"></div>
+          <div class="night-veil" id="nightVeil"></div>
+          <div class="glass-highlight"></div>
+          <div class="tank-drop-hint" id="tankDropHint">松手放入鱼缸（位置即落点）</div>
+          <div id="bagPopover" class="bag-popover hidden"></div>
+          <div class="tank-label" id="tankLabel">小缸 30cm · 1/3</div>
+        </div>
+        <div class="badges" id="statusBadges"></div>
+        <div class="tip-line" id="tipLine"></div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn act" id="btnFeed">🍚 喂食 <small id="feedInfo">库存 0</small></button>
+        <button class="btn act" id="btnWater">💧 换水 <small>清澈 +40</small></button>
+        <button class="btn act" id="btnClean">🧽 洗滤材 <small id="mediaInfo">滤材 100%</small></button>
+        <button class="btn act" id="btnLight">💡 开灯 <small>水草产氧</small></button>
+        <button class="btn act gold" id="btnCollect">🪙 收鱼币</button>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel">
+        <h3>水质 <small>点击参数看因子明细</small></h3>
+        <div class="param-chips">
+          <button class="pchip" data-param="temp"><span>温度</span><b id="pTemp">–</b><i class="hint">室温 <span id="pRoom">–</span>℃</i></button>
+          <button class="pchip" data-param="clarity"><span>清澈度</span><b id="pClarity">–</b><i class="hint"><span id="pFilter">–</span></i></button>
+          <button class="pchip" data-param="oxygen"><span>溶氧</span><b id="pOxygen">–</b><i class="hint">上限 <span id="pCap">–</span></i></button>
+          <button class="pchip" data-param="cycle"><span>硝化 / 滤材</span><b id="pCycle">–</b><i class="hint">滤材效率 <span id="pEff">–</span></i></button>
+        </div>
+        <div id="paramDetail" class="param-detail hidden"></div>
+      </section>
+
+      <section class="panel">
+        <h3>鱼 <small id="fishCount">0/3</small></h3>
+        <div id="fishList" class="fish-list"></div>
+      </section>
+
+      <section class="panel">
+        <h3>日志</h3>
+        <div id="logList" class="log-list"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="shopModal"></div>
+<div class="drawer hidden" id="bagDrawer"></div>
+<div class="modal-overlay hidden" id="reportModal"></div>
+<div class="modal-overlay hidden" id="confirmModal"></div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+(function () {
+'use strict';
+
+// =====================================================================
+// 常量 & 工具
+// =====================================================================
+var SAVE_KEY = 'cloud-fish-prototype-v1';
+var HOUR = 3600000;
+var MIN = 60000;
+var OFFLINE_CAP = 8 * HOUR;
+var STEP = MIN;
+
+function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+function fmt(n, d) { d = (d == null) ? 1 : d; return Number(n).toFixed(d); }
+function $(sel) { return document.querySelector(sel); }
+function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+function round1(v) { return Math.round(v * 10) / 10; }
+function countOwned(map) { var n = 0; Object.keys(map || {}).forEach(function (k) { n += map[k] || 0; }); return n; }
+
+// =====================================================================
+// 配置（与 docs/design.md 4.2 / data-interface.md 对齐）
+// =====================================================================
+var TANKS = {
+  small:  { id: 'small',  name: '小缸', dim: '30cm', dims: '30 × 20 × 24cm', price: 0,   capacity: 3, equipmentSlots: 3, decorSlots: 2 },
+  medium: { id: 'medium', name: '中缸', dim: '45cm', dims: '45 × 28 × 30cm', price: 300, capacity: 4, equipmentSlots: 4, decorSlots: 3 },
+  large:  { id: 'large',  name: '大缸', dim: '60cm', dims: '60 × 35 × 36cm', price: 600, capacity: 5, equipmentSlots: 5, decorSlots: 4 }
+};
+var TANK_ORDER = ['small', 'medium', 'large'];
+var THERMO_MS = 8000;   // 原型加速：过温 8 秒
+var MIX_STEPS = 3;      // 过水 3 次
+
+var FISH_TYPES = {
+  goldfish:  { id: 'goldfish',  name: '草金鱼', price: 50,  produce: 10, comfort: [18, 26], safe: [12, 30], social: 'neutral',  unlockCycle: 0,  speed: 1.0,  colors: { body: '#f6a723', fin: '#f97316' }, names: ['阿金', '泡泡', '小金', '元宝', '橘子'], desc: '皮实，闯缸鱼' },
+  zebrafish: { id: 'zebrafish', name: '斑马鱼', price: 80,  produce: 12, comfort: [20, 28], safe: [16, 32], social: 'school',   unlockCycle: 50, speed: 1.5,  colors: { body: '#38bdf8', fin: '#0284c7' }, names: ['斑斑', '闪电', '小蓝', '条纹', '疾风'], desc: '群游鱼，同种 ≥ 2 才开心' },
+  betta:     { id: 'betta',     name: '斗鱼',   price: 220, produce: 20, comfort: [24, 30], safe: [20, 34], social: 'solitary', unlockCycle: 90, speed: 0.9,  colors: { body: '#a855f7', fin: '#ec4899' }, names: ['将军', '红斗', '阿紫', '霸气', '紫霞'], desc: '独居，不能混养，高水温' }
+};
+
+var FILTERS = {
+  internal: { id: 'internal', name: '内置过滤器', price: 0,   clarity: 5,  oxygen: 3, cycle: 4, decay: 0.004 },
+  hangOn:   { id: 'hangOn',   name: '瀑布过滤器', price: 150, clarity: 7,  oxygen: 4, cycle: 5, decay: 0.003 },
+  canister: { id: 'canister', name: '外置滤桶',   price: 380, clarity: 10, oxygen: 5, cycle: 6, decay: 0.0025 }
+};
+
+var EQUIPMENT = {
+  heater:     { id: 'heater',     name: '加热棒',     price: 120, desc: '目标 22~28℃（默认 25），2℃/h 恒温；换水时先兑温（温差仅 1℃）' },
+  airPump:    { id: 'airPump',    name: '打氧泵',     price: 90,  desc: '溶氧 +10/h' },
+  autoFeeder: { id: 'autoFeeder', name: '自动喂食器', price: 160, desc: '每 3 小时自动喂一次（每鱼 1 粒），离线可用' }
+};
+
+var DECOR = {
+  elodea:    { id: 'elodea',    name: '水蕴草', price: 30, kind: 'plant', mood: 3, o2day: 4, o2night: 2,   desc: 'mood +3；开灯 +4 溶氧/h，关灯 −2/h' },
+  moss:      { id: 'moss',      name: '莫斯',   price: 40, kind: 'plant', mood: 3, o2day: 2, o2night: 1,   desc: 'mood +3；开灯 +2 溶氧/h，关灯 −1/h（夜间最省氧）' },
+  anubias:   { id: 'anubias',   name: '水榕',   price: 50, kind: 'plant', mood: 4, o2day: 3, o2night: 1.5, desc: 'mood +4；开灯 +3 溶氧/h，关灯 −1.5/h' },
+  sand:      { id: 'sand',      name: '底砂',   price: 40, kind: 'decor', mood: 4, desc: 'mood +4' },
+  stone:     { id: 'stone',     name: '石头',   price: 60, kind: 'decor', mood: 5, desc: 'mood +5' },
+  driftwood: { id: 'driftwood', name: '沉木',   price: 90, kind: 'decor', mood: 6, desc: 'mood +6' }
+};
+
+var CONSUMABLES = {
+  basicFood:       { id: 'basicFood',       name: '普通鱼食',        icon: '🍚', price: 5,  unit: '粒', desc: '每粒：饱食 +30、成长 +5、清澈 −2、溶氧 −2' },
+  premiumFood:     { id: 'premiumFood',     name: '高级鱼食（冻干红虫）', icon: '🦐', price: 12, unit: '粒', desc: '每粒：饱食 +40、成长 +9、心情 +8、清澈 −1、溶氧 −1' },
+  ich:             { id: 'ich',             name: '白点净',          icon: '💊', price: 30, unit: '瓶', desc: '治愈白点病，健康回到 50 以上' },
+  bacteria:        { id: 'bacteria',        name: '硝化菌液',        icon: '🧪', price: 40, unit: '瓶', desc: '硝化成熟度 +30（养水加速）' },
+  clarifier:       { id: 'clarifier',       name: '净水剂',          icon: '🫧', price: 25, unit: '瓶', desc: '清澈度 +25，不影响温度' },
+  stressRelief:    { id: 'stressRelief',    name: '应激灵',          icon: '🧴', price: 20, unit: '瓶', desc: '全缸鱼心情 +15' },
+  oxygenTank:      { id: 'oxygenTank',      name: '应急氧气瓶',      icon: '🛢️', price: 18, unit: '个', desc: '溶氧 +40（不超过当前温度对应的上限）' },
+  filterMedia:     { id: 'filterMedia',     name: '硝化滤材包',      icon: '🧽', price: 25, unit: '包', desc: '滤材效率 → 100%，硝化成熟度不下降' },
+  plantFertilizer: { id: 'plantFertilizer', name: '水草液肥',        icon: '🌿', price: 15, unit: '瓶', desc: '24 小时内水草开灯产氧 +50%' }
+};
+
+var SHOP_TABS = [
+  { id: 'tanks',     name: '鱼缸' },
+  { id: 'fish',      name: '鱼苗' },
+  { id: 'food',      name: '鱼食' },
+  { id: 'equipment', name: '设备' },
+  { id: 'decor',     name: '绿植造景' },
+  { id: 'meds',      name: '药品耗材' }
+];
+
+var SHOP_ITEMS = {
+  tanks:     ['small', 'medium', 'large'],
+  fish:      ['goldfish', 'zebrafish', 'betta'],
+  food:      ['basicFood', 'premiumFood'],
+  equipment: ['internal', 'hangOn', 'canister', 'filterMedia', 'heater', 'airPump', 'autoFeeder'],
+  decor:     ['elodea', 'moss', 'anubias', 'sand', 'stone', 'driftwood', 'plantFertilizer'],
+  meds:      ['ich', 'bacteria', 'clarifier', 'stressRelief', 'oxygenTank']
+};
+
+// =====================================================================
+// 状态
+// =====================================================================
+var state = null;
+var ui = { param: null, shopTab: 'tanks', shopOpen: false, bagOpen: false, tankChoice: 'medium', selectedBag: null };
+var fishSprites = new Map();
+var coinBubbles = new Map();
+var bagEls = new Map();
+var spawnPositions = {};
+var dragState = null;
+var taps = new Map();
+var decorSig = '';
+var equipSig = '';
+var lastCollectAt = 0;
+var combo = 0;
+var lastSaveAt = 0;
+
+// =====================================================================
+// 室温 / 随机
+// =====================================================================
+function roomTemp(now) {
+  var d = new Date(now);
+  var h = d.getHours() + d.getMinutes() / 60;
+  return 22 + 4 * Math.cos(2 * Math.PI * (h - 14) / 24);
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashStr(str) {
+  var h = 2166136261;
+  for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function rng(seed, key) { return mulberry32((seed ^ key) >>> 0)(); }
+
+// =====================================================================
+// 引擎（纯逻辑）
+// =====================================================================
+function o2Cap(T) { return Math.max(0, 100 - Math.max(0, T - 26) * 4); }
+function comfortTemp(def, T) { return T >= def.comfort[0] && T <= def.comfort[1]; }
+function inSafe(def, T) { return T >= def.safe[0] && T <= def.safe[1]; }
+function usedEquipmentSlots(t) { return 1 + (t.heater ? 1 : 0) + (t.airPump ? 1 : 0) + (t.autoFeeder ? 1 : 0); }
+
+function createFish(s, typeId, now, opts) {
+  opts = opts || {};
+  var def = FISH_TYPES[typeId];
+  var used = {};
+  s.tank.fish.forEach(function (f) { used[f.name] = true; });
+  var name = def.names.filter(function (n) { return !used[n]; })[0] || (def.names[0] + (s.tank.fish.length + 1));
+  var baseSize = typeId === 'goldfish' ? 9 : typeId === 'zebrafish' ? 4 : 5.5;
+  return {
+    id: 'f_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3),
+    typeId: typeId,
+    name: name,
+    growth: opts.growth != null ? opts.growth : 0,
+    satiety: opts.satiety != null ? opts.satiety : 70,
+    mood: opts.mood != null ? opts.mood : 60,
+    health: opts.health != null ? opts.health : 100,
+    sickSince: null,
+    nextProduceAt: now + 2 * HOUR,
+    pendingCoins: opts.pendingCoins || 0,
+    pendingBatches: opts.pendingBatches || 0,
+    totalCoins: 0,
+    bornAt: now,
+    sizeCm: baseSize
+  };
+}
+
+function createSave(now) {
+  var s = {
+    version: 1,
+    savedAt: now,
+    seed: Math.floor(Math.random() * 1e9),
+    player: { coins: 150, mode: 'casual', sound: true },
+    tank: {
+      size: 'small', capacity: 3, equipmentSlots: 3, decorSlots: 2,
+      temperature: 24, roomTemperature: roomTemp(now), clarity: 90, oxygen: 95,
+      lightOn: false, cycle: 40,
+      filter: 'internal', mediaEfficiency: 1,
+      heater: null, airPump: false, autoFeeder: null, fertilizerUntil: 0,
+      equipPos: { filter: 90, heater: 84, airPump: 8, autoFeeder: 50 },
+      decorations: [], fish: []
+    },
+    inventory: {
+      food: { basic: 10, premium: 0 },
+      meds: { ich: 0, bacteria: 1, clarifier: 0, stressRelief: 0, oxygenTank: 0, plantFertilizer: 0 },
+      filterMedia: 0,
+      fishBags: [],
+      ownedDecorations: {}, ownedEquipment: {}
+    },
+    stats: { totalCoins: 0, feeds: 0, waterChanges: 0, cleans: 0, purchases: 0 },
+    log: [],
+    memorial: []
+  };
+  s.tank.fish.push(createFish(s, 'goldfish', now, {
+    growth: 100, satiety: 80, mood: 70, health: 100, pendingCoins: 10, pendingBatches: 1
+  }));
+  s.log.push({ at: now, text: '开缸完成：小缸 + 内置过滤器 + 草金鱼「阿金」（自带 1 期待收鱼币 10）。先去用硝化菌液养水。' });
+  return s;
+}
+
+function logPush(s, text) {
+  s.log.unshift({ at: Date.now(), text: text });
+  if (s.log.length > 100) s.log.length = 100;
+}
+
+function getStock(s, id) {
+  if (id === 'basicFood') return s.inventory.food.basic;
+  if (id === 'premiumFood') return s.inventory.food.premium;
+  if (id === 'filterMedia') return s.inventory.filterMedia;
+  return s.inventory.meds[id] || 0;
+}
+function addStock(s, id, n) {
+  n = n || 1;
+  if (id === 'basicFood') { s.inventory.food.basic += n; return; }
+  if (id === 'premiumFood') { s.inventory.food.premium += n; return; }
+  if (id === 'filterMedia') { s.inventory.filterMedia += n; return; }
+  s.inventory.meds[id] = (s.inventory.meds[id] || 0) + n;
+}
+function takeStock(s, id, n) {
+  n = n || 1;
+  if (id === 'basicFood') { s.inventory.food.basic -= n; return; }
+  if (id === 'premiumFood') { s.inventory.food.premium -= n; return; }
+  if (id === 'filterMedia') { s.inventory.filterMedia -= n; return; }
+  s.inventory.meds[id] = Math.max(0, (s.inventory.meds[id] || 0) - n);
+}
+
+function moodTarget(s, fish) {
+  var t = s.tank, def = FISH_TYPES[fish.typeId];
+  var m = 10;
+  if (comfortTemp(def, t.temperature)) m += 25;
+  m += 20 * Math.min(t.oxygen, 60) / 60;
+  m += 15 * Math.min(t.clarity, 60) / 60;
+  m += 10 * Math.min(t.cycle, 80) / 80;
+  var decor = 0;
+  t.decorations.forEach(function (d) { var dd = DECOR[d.defId]; if (dd) decor += dd.mood; });
+  m += Math.min(15, decor);
+  if (t.lightOn) m += 5;
+  if (def.social === 'school') {
+    var same = t.fish.filter(function (f) { return f.typeId === fish.typeId; }).length;
+    if (same < 2) m -= 10;
+  }
+  if (def.social === 'solitary' && t.fish.length > 1) m -= 20;
+  return clamp(m, 0, 100);
+}
+
+function calcRates(s, now) {
+  var t = s.tank, f = FILTERS[t.filter], eff = t.mediaEfficiency;
+  var natural = -6;
+  var bio = -(1 - t.cycle / 100) * 4;
+  var filterC = f.clarity * eff;
+  var plantDay = 0, plantNight = 0;
+  t.decorations.forEach(function (d) {
+    var dd = DECOR[d.defId];
+    if (dd && dd.kind === 'plant') { plantDay += dd.o2day; plantNight += dd.o2night; }
+  });
+  var fert = (now < t.fertilizerUntil) ? 1.5 : 1;
+  var cap = o2Cap(t.temperature);
+  var fishO2 = t.fish.length * (t.lightOn ? 3 : 2.2) + (t.temperature > 28 ? 1.5 * t.fish.length : 0);
+  var pump = t.airPump ? 10 : 0;
+  var filterO = f.oxygen * eff;
+  var plants = t.lightOn ? plantDay * fert : -plantNight;
+  return {
+    clarity: { natural: natural, bio: bio, filter: filterC, total: natural + bio + filterC },
+    oxygen: { cap: cap, pump: pump, filter: filterO, plants: plants, fish: -fishO2, total: pump + filterO + plants - fishO2 },
+    cycleRate: f.cycle * eff,
+    tempDrift: clamp(t.roomTemperature - t.temperature, -0.6, 0.6),
+    fert: fert
+  };
+}
+
+function checkGoReady(s) {
+  var t = s.tank;
+  return t.fish.every(function (f) { return f.satiety >= 70; })
+    && t.clarity >= 60 && t.oxygen >= 60 && t.mediaEfficiency >= 0.6;
+}
+
+function snapshot(s) {
+  var t = s.tank;
+  return {
+    temperature: t.temperature, clarity: t.clarity, oxygen: t.oxygen, cycle: t.cycle, mediaEfficiency: t.mediaEfficiency,
+    fish: t.fish.map(function (f) {
+      return { id: f.id, name: f.name, satiety: f.satiety, health: f.health, pendingCoins: f.pendingCoins, growth: f.growth, mood: f.mood };
+    })
+  };
+}
+
+function autoFeed(s, now) {
+  var t = s.tank;
+  var eaters = t.fish.filter(function (f) { return f.satiety < 85; });
+  if (!eaters.length) return 0;
+  if (s.inventory.food.basic < eaters.length) { logPush(s, '自动喂食器：鱼食不足，喂食失败'); return 0; }
+  s.inventory.food.basic -= eaters.length;
+  eaters.forEach(function (f) {
+    f.satiety = clamp(f.satiety + 30, 0, 100);
+    f.growth = clamp(f.growth + 5, 0, 100);
+  });
+  t.clarity = clamp(t.clarity - 2 * eaters.length, 0, 100);
+  t.oxygen = clamp(t.oxygen - 2 * eaters.length, 0, o2Cap(t.temperature));
+  s.stats.feeds++;
+  return eaters.length;
+}
+
+function causeText(c) {
+  return ({ hypoxia: '缺氧', chill: '低温', heat: '高温', starve: '饥饿', sick: '疾病', cycle: '氨毒', unknown: '不明原因' })[c] || c;
+}
+
+function determineCause(t, fish) {
+  if (t.oxygen < 30) return 'hypoxia';
+  if (fish.sickSince) return 'sick';
+  if (fish.satiety < 10) return 'starve';
+  var def = FISH_TYPES[fish.typeId];
+  if (t.temperature < def.safe[0]) return 'chill';
+  if (t.temperature > def.safe[1]) return 'heat';
+  if (t.cycle < 50) return 'cycle';
+  return 'unknown';
+}
+
+function handleDeath(s, fish, now, opts) {
+  var cause = determineCause(s.tank, fish);
+  s.tank.fish = s.tank.fish.filter(function (f) { return f.id !== fish.id; });
+  s.memorial.unshift({ name: fish.name, typeId: fish.typeId, bornAt: fish.bornAt, diedAt: now, cause: cause });
+  if (opts && opts.track) opts.track.deaths.push({ name: fish.name, cause: cause });
+  logPush(s, fish.name + ' 离开了（' + causeText(cause) + '），已进入纪念册');
+}
+
+function stepFish(s, fish, dtMs, now, opts, buffMul) {
+  var t = s.tank, def = FISH_TYPES[fish.typeId], dtH = dtMs / HOUR;
+  var wasMature = fish.growth >= 100;
+
+  // 饱食度
+  var satRate = (t.lightOn ? 10 : 7) * buffMul;
+  fish.satiety = clamp(fish.satiety - satRate * dtH, 0, 100);
+
+  // 心情
+  var mt = moodTarget(s, fish);
+  var dm = mt - fish.mood;
+  fish.mood = clamp(fish.mood + clamp(dm, -30 * dtH, 30 * dtH), 0, 100);
+
+  // 健康
+  var hd = 0;
+  if (t.oxygen < 15) hd -= 8; else if (t.oxygen < 30) hd -= 4;
+  if (!inSafe(def, t.temperature)) hd -= 3;
+  if (t.cycle < 50) hd -= 1.5;
+  if (fish.satiety < 10) hd -= 2;
+  if (fish.sickSince) hd -= 3;
+  if (t.clarity < 15) hd -= 1.5;
+  if (def.social === 'solitary' && t.fish.length > 1) hd -= 1;
+  var good = comfortTemp(def, t.temperature) && t.oxygen >= 50 && t.clarity >= 40 && fish.satiety >= 20 && !fish.sickSince;
+  if (good) hd += 2;
+  fish.health = clamp(fish.health + hd * dtH, 0, 100);
+
+  // 成长
+  if (fish.growth < 100) {
+    var comfort = comfortTemp(def, t.temperature) && t.oxygen >= 60 && t.clarity >= 50 && fish.health >= 70 && fish.satiety >= 30 && !fish.sickSince;
+    if (comfort) fish.growth = clamp(fish.growth + 0.5 * dtH, 0, 100);
+    fish.nextProduceAt = Math.max(fish.nextProduceAt, now + 2 * HOUR);
+  }
+  if (!wasMature && fish.growth >= 100) {
+    if (opts && opts.track) opts.track.matured.push(fish.name);
+    logPush(s, fish.name + ' 长大了，开始产币！');
+  }
+
+  // 疾病判定（health < 35 每小时 8%）
+  if (!fish.sickSince && fish.health < 35) {
+    var key = ((Math.floor(now / 1000) * 2654435761) ^ hashStr(fish.id)) >>> 0;
+    if (rng(s.seed, key) < 0.08 * dtH) {
+      fish.sickSince = now;
+      if (opts && opts.track) opts.track.sick.push(fish.name);
+      logPush(s, fish.name + ' 得了白点病（需要白点净）');
+    }
+  }
+
+  // 产币
+  if (fish.growth >= 100) {
+    var guard = 0;
+    while (fish.nextProduceAt <= now && guard++ < 1000) {
+      fish.nextProduceAt += 2 * HOUR;
+      var canProduce = fish.satiety >= 20 && fish.mood >= 20 && !fish.sickSince && fish.health > 0;
+      if (canProduce && fish.pendingBatches < 6) {
+        var amt = Math.round(def.produce * (0.6 + fish.mood / 100 * 0.6));
+        fish.pendingCoins += amt;
+        fish.pendingBatches += 1;
+        if (opts && opts.track) opts.track.coinsProduced += amt;
+      } else if (opts && opts.track) {
+        if (canProduce && fish.pendingBatches >= 6) {
+          if (opts.track.full.indexOf(fish.name) < 0) opts.track.full.push(fish.name);
+        } else if (opts.track.starved.indexOf(fish.name) < 0) {
+          opts.track.starved.push(fish.name);
+        }
+      }
+    }
+  }
+
+  // 休闲模式保底
+  if (fish.health <= 0 && s.player.mode === 'casual') {
+    fish.health = Math.max(fish.health, (opts && opts.offline) ? 10 : 1);
+  }
+}
+
+function stepGame(s, dtMs, now, opts) {
+  opts = opts || {};
+  var t = s.tank;
+  var dtH = dtMs / HOUR;
+  var buffMul = opts.buff ? 0.6 : 1;
+
+  // 室温与温度
+  t.roomTemperature = roomTemp(now);
+  t.temperature += clamp(t.roomTemperature - t.temperature, -0.6 * dtH, 0.6 * dtH);
+  if (t.heater && t.temperature < t.heater.targetTemp) {
+    t.temperature = Math.min(t.heater.targetTemp, t.temperature + 2 * dtH);
+  }
+  t.temperature = clamp(t.temperature, 4, 40);
+
+  // 硝化与滤材
+  var f = FILTERS[t.filter];
+  t.cycle = clamp(t.cycle + f.cycle * t.mediaEfficiency * dtH, 0, 100);
+  t.mediaEfficiency = clamp(t.mediaEfficiency - f.decay * dtH, 0.1, 1);
+
+  // 清澈度 / 溶氧
+  var rates = calcRates(s, now);
+  var clarityDelta = (rates.clarity.natural + rates.clarity.bio) * buffMul + rates.clarity.filter;
+  t.clarity = clamp(t.clarity + clarityDelta * dtH, 0, 100);
+  var cap = o2Cap(t.temperature);
+  t.oxygen = clamp(t.oxygen + rates.oxygen.total * dtH, 0, cap);
+
+  // 自动喂食器
+  if (t.autoFeeder) {
+    var guard = 0;
+    while (t.autoFeeder.nextFeedAt <= now && guard++ < 100) {
+      t.autoFeeder.nextFeedAt += 3 * HOUR;
+      var ate = autoFeed(s, now);
+      if (opts.track && ate) opts.track.autoFeeds += ate;
+    }
+  }
+
+  // 鱼
+  var dead = [];
+  t.fish.forEach(function (fish) {
+    stepFish(s, fish, dtMs, now, opts, buffMul);
+    if (fish.health <= 0) dead.push(fish);
+  });
+  dead.forEach(function (fish) {
+    if (s.player.mode === 'hardcore') handleDeath(s, fish, now, opts);
+  });
+}
+
+function simulate(s, elapsedMs, now) {
+  var before = snapshot(s);
+  var offline = elapsedMs > 5 * MIN;
+  var goReady = checkGoReady(s);
+  var capped = clamp(elapsedMs, 0, OFFLINE_CAP);
+  var truncated = elapsedMs > OFFLINE_CAP;
+  var buff = offline && goReady;
+  var track = { coinsProduced: 0, matured: [], starved: [], full: [], sick: [], deaths: [], autoFeeds: 0 };
+
+  var start = now - capped;
+  // 超过 8h 的历史产币期直接跳过
+  s.tank.fish.forEach(function (f) {
+    if (f.growth >= 100 && f.nextProduceAt <= start) {
+      var guard = 0;
+      while (f.nextProduceAt <= start && guard++ < 10000) f.nextProduceAt += 2 * HOUR;
+    }
+  });
+
+  var t = start, remaining = capped, guard = 0;
+  while (remaining > 0 && guard++ < 6000) {
+    var dt = Math.min(STEP, remaining);
+    t += dt;
+    stepGame(s, dt, t, { offline: offline, buff: buff, track: track });
+    remaining -= dt;
+  }
+  s.savedAt = now;
+  var after = snapshot(s);
+  return {
+    elapsedMs: elapsedMs, cappedMs: capped, truncated: truncated, offline: offline,
+    goReady: goReady, buff: buff, before: before, after: after, track: track
+  };
+}
+
+// =====================================================================
+// 操作
+// =====================================================================
+function feedAction(premium) {
+  var s = state, t = s.tank;
+  var key = premium ? 'premium' : 'basic';
+  var def = premium
+    ? { satiety: 40, growth: 9, mood: 8, clarity: -1, oxygen: -1 }
+    : { satiety: 30, growth: 5, mood: 0, clarity: -2, oxygen: -2 };
+  if (!t.fish.length) return { ok: false, msg: '缸里还没有鱼' };
+  var eaters = t.fish.filter(function (f) { return f.satiety < 85; });
+  if (!eaters.length) return { ok: false, msg: '鱼已经吃饱了（饱食 ≥ 85 拒食）' };
+  if (s.inventory.food[key] < eaters.length) {
+    return { ok: false, msg: (premium ? '高级' : '普通') + '鱼食不足，需要 ' + eaters.length + ' 粒' };
+  }
+  s.inventory.food[key] -= eaters.length;
+  eaters.forEach(function (f) {
+    f.satiety = clamp(f.satiety + def.satiety, 0, 100);
+    f.growth = clamp(f.growth + def.growth, 0, 100);
+    if (def.mood) f.mood = clamp(f.mood + def.mood, 0, 100);
+  });
+  t.clarity = clamp(t.clarity + def.clarity * eaters.length, 0, 100);
+  t.oxygen = clamp(t.oxygen + def.oxygen * eaters.length, 0, o2Cap(t.temperature));
+  s.stats.feeds++;
+  spawnFood(eaters.length, premium);
+  eaters.forEach(function (f) { triggerFeedSprite(f.id); });
+  logPush(s, '喂食：' + eaters.length + ' 粒' + (premium ? '高级鱼食' : '普通鱼食') + '（清澈 ' + (def.clarity * eaters.length) + '）');
+  return { ok: true, msg: '喂了 ' + eaters.length + ' 粒' + (premium ? '高级鱼食' : '鱼食') };
+}
+
+function waterChangeAction() {
+  var s = state, t = s.tank;
+  if (t.clarity >= 95) return { ok: false, msg: '水已经很清了（清澈度 ≥ 95），不用换' };
+  var nw = roomTemp(Date.now()) - 2;
+  var maxMove = t.heater ? 1 : 2;
+  var diff = nw - t.temperature;
+  var moved = clamp(diff, -maxMove, maxMove);
+  t.temperature = clamp(t.temperature + moved, 4, 40);
+  t.clarity = clamp(t.clarity + 40, 0, 100);
+  t.oxygen = Math.min(o2Cap(t.temperature), t.oxygen + 5);
+  s.stats.waterChanges++;
+  logPush(s, '换水：清澈 +40，温度 ' + (moved >= 0 ? '+' : '') + fmt(moved, 1) + '℃ → ' + fmt(t.temperature) + '℃');
+  return { ok: true, msg: '换水完成：清澈 +40，温度 ' + fmt(t.temperature) + '℃' + (t.heater ? '（兑温温差小）' : '（无加热棒，温差 2℃）') };
+}
+
+function cleanAction() {
+  var s = state, t = s.tank;
+  t.mediaEfficiency = 1;
+  t.cycle = clamp(t.cycle - 10, 0, 100);
+  s.stats.cleans++;
+  logPush(s, '清洗滤材：效率 → 100%，硝化 −10');
+}
+
+function toggleLightAction() {
+  var t = state.tank;
+  t.lightOn = !t.lightOn;
+  logPush(state, t.lightOn ? '开灯：水草开始产氧，鱼更活跃' : '关灯：鱼睡觉（更省氧、更耐离线），水草转为耗氧');
+}
+
+function collectAction(fishId) {
+  var s = state, t = s.tank;
+  var total = 0, batches = 0, count = 0;
+  var collected = [];
+  t.fish.forEach(function (f) {
+    if (fishId && f.id !== fishId) return;
+    if (f.pendingCoins > 0) {
+      total += f.pendingCoins; batches += f.pendingBatches; count++;
+      f.totalCoins += f.pendingCoins;
+      collected.push({ id: f.id, name: f.name, amount: f.pendingCoins });
+      f.pendingCoins = 0; f.pendingBatches = 0;
+    }
+  });
+  if (!total) return { ok: false, msg: '还没有可收的鱼币' };
+  s.player.coins += total;
+  s.stats.totalCoins = (s.stats.totalCoins || 0) + total;
+  logPush(s, '收鱼币 +' + total + '（' + count + ' 条鱼，' + batches + ' 期）');
+  return { ok: true, total: total, batches: batches, count: count, collected: collected };
+}
+
+function useItem(id) {
+  var s = state, t = s.tank, now = Date.now();
+  if (getStock(s, id) <= 0) return { ok: false, msg: '库存不足' };
+  if (id === 'basicFood') return feedAction(false);
+  if (id === 'premiumFood') return feedAction(true);
+  var ok = false, msg = '';
+  if (id === 'ich') {
+    var sick = t.fish.filter(function (f) { return f.sickSince; });
+    if (!sick.length) return { ok: false, msg: '没有生病的鱼' };
+    sick.forEach(function (f) { f.sickSince = null; f.health = Math.max(f.health, 50); });
+    ok = true; msg = '治愈了 ' + sick.length + ' 条鱼';
+  } else if (id === 'bacteria') {
+    if (t.cycle >= 100) return { ok: false, msg: '硝化已经成熟（100）' };
+    t.cycle = clamp(t.cycle + 30, 0, 100); ok = true; msg = '硝化成熟度 +30 → ' + Math.round(t.cycle);
+  } else if (id === 'clarifier') {
+    if (t.clarity >= 100) return { ok: false, msg: '水已经很清了' };
+    t.clarity = clamp(t.clarity + 25, 0, 100); ok = true; msg = '清澈度 +25（温度不变）';
+  } else if (id === 'stressRelief') {
+    if (!t.fish.length) return { ok: false, msg: '缸里还没有鱼' };
+    t.fish.forEach(function (f) { f.mood = clamp(f.mood + 15, 0, 100); });
+    ok = true; msg = '全缸鱼心情 +15';
+  } else if (id === 'oxygenTank') {
+    var cap = o2Cap(t.temperature);
+    if (t.oxygen >= cap - 1) return { ok: false, msg: '溶氧已接近上限' };
+    t.oxygen = Math.min(cap, t.oxygen + 40); ok = true; msg = '溶氧 +40 → ' + Math.round(t.oxygen) + ' / ' + Math.round(cap);
+  } else if (id === 'filterMedia') {
+    if (t.mediaEfficiency >= 1) return { ok: false, msg: '滤材效率已满 100%' };
+    t.mediaEfficiency = 1; ok = true; msg = '滤材效率 → 100%（硝化不受影响）';
+  } else if (id === 'plantFertilizer') {
+    t.fertilizerUntil = now + 24 * HOUR; ok = true; msg = '水草液肥生效 24 小时（产氧 +50%）';
+  }
+  if (!ok) return { ok: false, msg: msg || '现在用不上' };
+  takeStock(s, id, 1);
+  logPush(s, '使用「' + CONSUMABLES[id].name + '」：' + msg);
+  return { ok: true, msg: msg };
+}
+
+// =====================================================================
+// 背包 → 鱼缸：打氧袋过温过水、造景自由摆放、设备安装
+// =====================================================================
+function bagProgress(bag, now) {
+  if (!bag.inTank || !bag.floatSince) return 0;
+  return clamp((now - bag.floatSince) / THERMO_MS, 0, 1);
+}
+function bagThermoDone(bag, now) { return bag.inTank && bagProgress(bag, now) >= 1; }
+function bagTempOf(bag, now) {
+  var p = bagProgress(bag, now);
+  return (bag.temp0 != null ? bag.temp0 : bag.temp) + (state.tank.temperature - (bag.temp0 != null ? bag.temp0 : bag.temp)) * p;
+}
+function findBag(bagId) {
+  return (state.inventory.fishBags || []).filter(function (b) { return b.id === bagId; })[0] || null;
+}
+
+function placeFishBag(bagId, x, y) {
+  var s = state, bag = findBag(bagId);
+  if (!bag) return { ok: false, msg: '找不到这条鱼' };
+  if (bag.inTank) return { ok: false, msg: '已经在缸里过温了' };
+  bag.inTank = true;
+  bag.x = clamp(x == null ? 50 : x, 12, 88);
+  bag.y = clamp(y == null ? 22 : y, 8, 34);
+  bag.floatSince = Date.now();
+  bag.temp0 = bag.temp != null ? bag.temp : roomTemp(Date.now()) - 2;
+  bag.mix = 0;
+  logPush(s, '「' + bag.name + '」的打氧袋放入鱼缸，开始过温（8 秒）');
+  return { ok: true, msg: '打氧袋已放入鱼缸：点击袋子过温 / 过水 / 入缸' };
+}
+
+function mixBagWater(bagId) {
+  var s = state, bag = findBag(bagId);
+  if (!bag || !bag.inTank) return { ok: false, msg: '先把打氧袋放进鱼缸' };
+  if (!bagThermoDone(bag, Date.now())) return { ok: false, msg: '还没过温完成，先等袋内温度和缸温一致' };
+  if (bag.mix >= MIX_STEPS) return { ok: false, msg: '已经过水 3 次，可以入缸了' };
+  bag.mix++;
+  logPush(s, '过水：' + bag.name + ' 兑入缸水 ' + bag.mix + '/' + MIX_STEPS);
+  return { ok: true, msg: '过水 ' + bag.mix + '/' + MIX_STEPS + '（逐步兑入缸水）' };
+}
+
+function takeBagBack(bagId) {
+  var s = state, bag = findBag(bagId);
+  if (!bag) return { ok: false, msg: '找不到这条鱼' };
+  if (ui.selectedBag === bagId) ui.selectedBag = null;
+  bag.inTank = false; bag.floatSince = 0; bag.mix = 0;
+  bag.temp = roomTemp(Date.now()) - 2; bag.temp0 = bag.temp;
+  logPush(s, '把「' + bag.name + '」的打氧袋取回背包');
+  return { ok: true, msg: '打氧袋已取回背包' };
+}
+
+function bagReleasePlan(bag, now) {
+  var thermo = bagThermoDone(bag, now);
+  var water = bag.mix >= MIX_STEPS;
+  var healthPenalty = 0, moodPenalty = 0, sickChance = 0;
+  if (!thermo) { healthPenalty += 20; moodPenalty += 15; sickChance = 0.25; }
+  if (!water) { healthPenalty += 10; moodPenalty += 10; }
+  if (thermo && water) { healthPenalty = 0; moodPenalty = 0; sickChance = 0; }
+  return { thermo: thermo, water: water, healthPenalty: healthPenalty, moodPenalty: moodPenalty, sickChance: sickChance, ready: thermo && water };
+}
+
+function releaseBag(bagId, opts) {
+  opts = opts || {};
+  var s = state, t = s.tank, now = Date.now();
+  var bag = findBag(bagId);
+  if (!bag) return { ok: false, msg: '找不到这条鱼' };
+  if (!bag.inTank) return { ok: false, msg: '先把打氧袋拖进鱼缸' };
+  if (t.fish.length >= t.capacity) return { ok: false, msg: '鱼缸已满 ' + t.fish.length + '/' + t.capacity + '，先换更大的鱼缸' };
+  var def = FISH_TYPES[bag.typeId];
+  var mixRisk = (bag.typeId === 'betta' && t.fish.length > 0) ||
+    (def.social !== 'solitary' && t.fish.some(function (f) { return FISH_TYPES[f.typeId].social === 'solitary'; }));
+  var plan = bagReleasePlan(bag, now);
+  if (!opts.confirmed && (mixRisk || !plan.ready)) {
+    var reasons = [];
+    if (!plan.ready) {
+      reasons.push('还没完成过温过水：直接入缸会因温差 / 水质冲击，健康 −' + plan.healthPenalty + '、心情 −' + plan.moodPenalty +
+        (plan.sickChance ? '，' + Math.round(plan.sickChance * 100) + '% 概率患白点病' : ''));
+    }
+    if (mixRisk) reasons.push('斗鱼不能混养：同缸有其他鱼会 mood −20、健康 −1/h');
+    return { ok: false, needConfirm: { reasons: reasons, mixRisk: mixRisk, plan: plan } };
+  }
+  var fish = createFish(s, bag.typeId, now);
+  fish.name = bag.name;
+  fish.satiety = 70;
+  fish.mood = clamp(60 - plan.moodPenalty + (plan.ready ? 5 : 0), 0, 100);
+  fish.health = clamp(100 - plan.healthPenalty, 0, 100);
+  if (plan.sickChance && Math.random() < plan.sickChance) fish.sickSince = now;
+  fish.nextProduceAt = now + 2 * HOUR;
+  spawnPositions[fish.id] = { x: bag.x, y: clamp(bag.y + 8, 20, 72) };
+  t.fish.push(fish);
+  s.inventory.fishBags = s.inventory.fishBags.filter(function (b) { return b.id !== bagId; });
+  if (ui.selectedBag === bagId) ui.selectedBag = null;
+  if (plan.ready) logPush(s, fish.name + ' 完成过温过水，入缸（心情 +5）');
+  else logPush(s, fish.name + ' 未经完整过温过水直接入缸：健康 −' + plan.healthPenalty + '、心情 −' + plan.moodPenalty + (fish.sickSince ? '，并患上白点病' : ''));
+  return { ok: true, msg: fish.name + ' 入缸了' + (plan.ready ? '（过温过水完成，心情 +5）' : '（未完整过温过水，已受应激）'), fishId: fish.id };
+}
+
+function placeDecorFromBag(defId, x) {
+  var s = state, t = s.tank, def = DECOR[defId];
+  if (!def) return { ok: false, msg: '未知造景' };
+  if ((s.inventory.ownedDecorations[defId] || 0) <= 0) return { ok: false, msg: '背包里没有' + def.name };
+  if (t.decorations.length >= t.decorSlots) return { ok: false, msg: '造景槽已满（' + t.decorations.length + '/' + t.decorSlots + '），先收回一件' };
+  s.inventory.ownedDecorations[defId]--;
+  if (s.inventory.ownedDecorations[defId] <= 0) delete s.inventory.ownedDecorations[defId];
+  var px = clamp(x == null ? 50 : x, 5, 95);
+  t.decorations.push({ uid: 'd_' + Math.random().toString(36).slice(2, 8), defId: defId, slot: t.decorations.length, x: px });
+  decorSig = '';
+  logPush(s, '把「' + def.name + '」放入鱼缸（位置 ' + Math.round(px) + '%）');
+  return { ok: true, msg: '已摆放「' + def.name + '」' };
+}
+
+function installEquipmentFromBag(id, x) {
+  var s = state, t = s.tank, now = Date.now();
+  if ((s.inventory.ownedEquipment[id] || 0) <= 0) return { ok: false, msg: '背包里没有该设备' };
+  var px = clamp(x == null ? 50 : x, 6, 94);
+  if (id === 'heater' || id === 'airPump' || id === 'autoFeeder') {
+    if ((id === 'heater' && t.heater) || (id === 'airPump' && t.airPump) || (id === 'autoFeeder' && t.autoFeeder)) {
+      return { ok: false, msg: '该设备已经安装' };
+    }
+    if (usedEquipmentSlots(t) >= t.equipmentSlots) return { ok: false, msg: '设备槽已满（' + usedEquipmentSlots(t) + '/' + t.equipmentSlots + '），先卸下一件' };
+    if (id === 'heater') t.heater = { targetTemp: 25 };
+    if (id === 'airPump') t.airPump = true;
+    if (id === 'autoFeeder') t.autoFeeder = { nextFeedAt: now + 3 * HOUR };
+    if (!t.equipPos) t.equipPos = {};
+    t.equipPos[id] = px;
+  } else if (FILTERS[id]) {
+    if (id === 'internal') return { ok: false, msg: '内置过滤器为初始自带' };
+    if (t.filter === id) return { ok: false, msg: '已经安装该过滤器' };
+    var old = t.filter;
+    t.filter = id;
+    t.mediaEfficiency = 1;
+    if (!t.equipPos) t.equipPos = {};
+    t.equipPos.filter = px;
+    if (old !== 'internal') s.inventory.ownedEquipment[old] = (s.inventory.ownedEquipment[old] || 0) + 1;
+  } else {
+    return { ok: false, msg: '未知设备' };
+  }
+  s.inventory.ownedEquipment[id]--;
+  if (s.inventory.ownedEquipment[id] <= 0) delete s.inventory.ownedEquipment[id];
+  var name = FILTERS[id] ? FILTERS[id].name : EQUIPMENT[id].name;
+  equipSig = '';
+  logPush(s, '安装「' + name + '」（位置 ' + Math.round(px) + '%）');
+  return { ok: true, msg: '已安装「' + name + '」' };
+}
+
+// =====================================================================
+// 时间快进（原型演示：模拟未来 N 毫秒，不计离线规则）
+// =====================================================================
+function fastForward(ms) {
+  var before = snapshot(state);
+  var goReady = checkGoReady(state);
+  var track = { coinsProduced: 0, matured: [], starved: [], full: [], sick: [], deaths: [], autoFeeds: 0 };
+  var t = Date.now(), remaining = ms, guard = 0;
+  while (remaining > 0 && guard++ < 6000) {
+    var dt = Math.min(STEP, remaining);
+    t += dt;
+    stepGame(state, dt, t, { offline: false, buff: false, track: track });
+    remaining -= dt;
+  }
+  state.savedAt = Date.now();
+  return {
+    elapsedMs: ms, cappedMs: ms, truncated: false, offline: false,
+    goReady: goReady, buff: false, before: before, after: snapshot(state), track: track, demo: true
+  };
+}
+
+// =====================================================================
+// 商店规则
+// =====================================================================
+function findItem(id) {
+  if (TANKS[id]) return { type: 'tank', def: TANKS[id] };
+  if (FISH_TYPES[id]) return { type: 'fish', def: FISH_TYPES[id] };
+  if (FILTERS[id]) return { type: 'filter', def: FILTERS[id] };
+  if (EQUIPMENT[id]) return { type: 'equipment', def: EQUIPMENT[id] };
+  if (DECOR[id]) return { type: 'decor', def: DECOR[id] };
+  if (CONSUMABLES[id]) return { type: 'consumable', def: CONSUMABLES[id] };
+  return null;
+}
+
+function slotCandidates(s) {
+  var t = s.tank, out = [];
+  if (t.heater) out.push({ key: 'heater', label: '加热棒' });
+  if (t.airPump) out.push({ key: 'airPump', label: '打氧泵' });
+  if (t.autoFeeder) out.push({ key: 'autoFeeder', label: '自动喂食器' });
+  return out;
+}
+function decorCandidates(s) {
+  return s.tank.decorations.map(function (d) { return { key: d.uid, label: DECOR[d.defId].name }; });
+}
+
+function plannedFishCount(s) {
+  return s.tank.fish.length + (s.inventory.fishBags ? s.inventory.fishBags.length : 0);
+}
+
+function canBuy(s, id) {
+  var item = findItem(id);
+  if (!item) return { ok: false, tag: 'unknown', msg: '未知商品' };
+  var type = item.type, def = item.def, t = s.tank;
+  if (type === 'tank') {
+    if (t.size === def.id) return { ok: false, tag: 'owned', msg: '当前使用中' };
+    if (TANK_ORDER.indexOf(def.id) <= TANK_ORDER.indexOf(t.size)) return { ok: false, tag: 'owned', msg: '已有更高级的缸' };
+    if (s.player.coins < def.price) return { ok: false, tag: 'insufficient_coins', msg: '差 ' + (def.price - s.player.coins) + ' 币' };
+    return { ok: true, confirm: 'replace_tank', msg: '换缸不可撤销，鱼 / 设备 / 造景 / 水质 / 硝化都会保留' };
+  }
+  if (type === 'fish') {
+    if (def.unlockCycle && t.cycle < def.unlockCycle) {
+      return { ok: false, tag: 'locked', msg: '未解锁：硝化 ≥ ' + def.unlockCycle + '（当前 ' + Math.floor(t.cycle) + '）' };
+    }
+    if (plannedFishCount(s) >= t.capacity) {
+      return { ok: false, tag: 'tank_full', msg: '鱼缸已满 ' + plannedFishCount(s) + '/' + t.capacity + '（含背包里的鱼）' };
+    }
+    if (s.player.coins < def.price) return { ok: false, tag: 'insufficient_coins', msg: '差 ' + (def.price - s.player.coins) + ' 币' };
+    return { ok: true };
+  }
+  if (type === 'filter') {
+    if (def.id === 'internal') return { ok: false, tag: 'owned', msg: '初始自带' };
+    if (t.filter === def.id) return { ok: false, tag: 'owned', msg: '已安装' };
+    if ((s.inventory.ownedEquipment[def.id] || 0) > 0) return { ok: false, tag: 'owned', msg: '背包中已有' };
+    if (s.player.coins < def.price) return { ok: false, tag: 'insufficient_coins', msg: '差 ' + (def.price - s.player.coins) + ' 币' };
+    return { ok: true };
+  }
+  if (type === 'equipment') {
+    var installed = (id === 'heater' && t.heater) || (id === 'airPump' && t.airPump) || (id === 'autoFeeder' && t.autoFeeder);
+    if (installed) return { ok: false, tag: 'owned', msg: '已安装' };
+    if ((s.inventory.ownedEquipment[id] || 0) > 0) return { ok: false, tag: 'owned', msg: '背包中已有' };
+    if (s.player.coins < def.price) return { ok: false, tag: 'insufficient_coins', msg: '差 ' + (def.price - s.player.coins) + ' 币' };
+    return { ok: true };
+  }
+  if (type === 'decor') {
+    if (s.player.coins < def.price) return { ok: false, tag: 'insufficient_coins', msg: '差 ' + (def.price - s.player.coins) + ' 币' };
+    return { ok: true };
+  }
+  if (type === 'consumable') {
+    if (s.player.coins < def.price) return { ok: false, tag: 'insufficient_coins', msg: '差 ' + (def.price - s.player.coins) + ' 币' };
+    return { ok: true };
+  }
+  return { ok: false, tag: 'unknown', msg: '未知商品' };
+}
+
+function buy(s, id, opts) {
+  opts = opts || {};
+  var check = canBuy(s, id);
+  if (!check.ok) return { ok: false, msg: check.msg };
+  if (check.confirm && !opts.confirmed) return { ok: false, needConfirm: check };
+
+  var item = findItem(id), type = item.type, def = item.def, t = s.tank, now = Date.now();
+  s.player.coins -= def.price;
+  if (s.player.coins < 0) s.player.coins = 0;
+  s.stats.purchases++;
+
+  if (type === 'tank') {
+    t.size = def.id; t.capacity = def.capacity; t.equipmentSlots = def.equipmentSlots; t.decorSlots = def.decorSlots;
+    logPush(s, '换上「' + def.name + ' ' + def.dim + '」（' + def.dims + '）：容量 ' + def.capacity + ' 条鱼');
+  } else if (type === 'fish') {
+    var def2 = FISH_TYPES[def.id];
+    var used = {};
+    t.fish.forEach(function (f) { used[f.name] = true; });
+    (s.inventory.fishBags || []).forEach(function (b) { used[b.name] = true; });
+    var nm = def2.names.filter(function (n) { return !used[n]; })[0] || (def2.names[0] + (plannedFishCount(s) + 1));
+    if (!s.inventory.fishBags) s.inventory.fishBags = [];
+    var bagTemp = roomTemp(now) - 2;
+    s.inventory.fishBags.push({
+      id: 'b_' + Math.random().toString(36).slice(2, 8),
+      typeId: def.id, name: nm, boughtAt: now,
+      inTank: false, x: 50, y: 22,
+      temp: bagTemp, temp0: bagTemp, floatSince: 0, mix: 0
+    });
+    logPush(s, '购买「' + def.name + '」鱼苗：' + nm + ' 已装入充水充氧的塑料打氧袋，放进背包（拖进鱼缸过温过水）');
+  } else if (type === 'filter' || type === 'equipment') {
+    s.inventory.ownedEquipment[def.id] = (s.inventory.ownedEquipment[def.id] || 0) + 1;
+    logPush(s, '购买「' + def.name + '」放入背包（拖进鱼缸安装）');
+  } else if (type === 'decor') {
+    s.inventory.ownedDecorations[def.id] = (s.inventory.ownedDecorations[def.id] || 0) + 1;
+    logPush(s, '购买「' + def.name + '」放入背包（拖进鱼缸自由摆放）');
+  } else if (type === 'consumable') {
+    addStock(s, def.id, 1);
+  }
+  return { ok: true, item: item };
+}
+
+// =====================================================================
+// 渲染：HUD / 面板
+// =====================================================================
+function tempArrow(t) {
+  var d = t.roomTemperature - t.temperature;
+  return Math.abs(d) < 0.05 ? '' : (d > 0 ? '↗' : '↘');
+}
+
+function renderHUD() {
+  var s = state, t = s.tank;
+  var cap = o2Cap(t.temperature);
+  $('#coins').textContent = s.player.coins;
+  $('#feedInfo').textContent = '库存 ' + s.inventory.food.basic + ' 粒';
+  $('#mediaInfo').textContent = '滤材 ' + Math.round(t.mediaEfficiency * 100) + '%';
+
+  var lightBtn = $('#btnLight');
+  lightBtn.innerHTML = (t.lightOn ? '🌙 关灯' : '💡 开灯') + ' <small>' + (t.lightOn ? '水草产氧中' : '水草耗氧 · 鱼睡觉') + '</small>';
+  lightBtn.classList.toggle('active', t.lightOn);
+
+  var wb = $('#btnWater');
+  wb.disabled = t.clarity >= 95;
+  wb.innerHTML = '💧 换水 <small>' + (t.clarity >= 95 ? '清澈 ≥ 95，无需换水' : '清澈 +40') + '</small>';
+
+  var pending = t.fish.reduce(function (a, f) { return a + f.pendingCoins; }, 0);
+  var cb = $('#btnCollect');
+  cb.innerHTML = pending > 0 ? '🪙 收鱼币 <small>+' + pending + ' 待收</small>' : '🪙 收鱼币 <small>暂无待收</small>';
+  cb.disabled = pending <= 0;
+
+  $('#tank').classList.remove('size-small', 'size-medium', 'size-large');
+  $('#tank').classList.add('size-' + t.size);
+  $('#tankLabel').textContent = TANKS[t.size].name + ' ' + TANKS[t.size].dim + '（' + TANKS[t.size].dims + '）· ' + t.fish.length + '/' + t.capacity;
+  $('#fishCount').textContent = t.fish.length + '/' + t.capacity;
+
+  var bags = s.inventory.fishBags || [];
+  var bagWaiting = bags.filter(function (b) { return !b.inTank; }).length;
+  var bagFloating = bags.filter(function (b) { return b.inTank; }).length;
+  var pendingInBag = bagWaiting + countOwned(s.inventory.ownedDecorations) + countOwned(s.inventory.ownedEquipment);
+  $('#btnBag').innerHTML = '🎒 背包' + (pendingInBag > 0 ? ' <span style="color:var(--gold)">· ' + pendingInBag + '</span>' : '');
+
+  $('#statusBadges').innerHTML =
+    '<span class="badge">室温 ' + fmt(t.roomTemperature) + '℃</span>' +
+    '<span class="badge">过滤 ' + FILTERS[t.filter].name + '</span>' +
+    '<span class="badge">设备槽 ' + usedEquipmentSlots(t) + '/' + t.equipmentSlots + '</span>' +
+    '<span class="badge">造景槽 ' + t.decorations.length + '/' + t.decorSlots + '</span>' +
+    '<span class="badge">' + (t.heater ? '加热棒 25℃' : '无加热棒') + '</span>' +
+    '<span class="badge">' + (t.airPump ? '打氧中' : '无打氧泵') + '</span>' +
+    '<span class="badge">' + (t.autoFeeder ? '自动喂食器' : '无自动喂食器') + '</span>' +
+    '<span class="badge">背包：打氧袋 ' + bagWaiting + (bagFloating ? '（缸内过温 ' + bagFloating + '）' : '') + ' · 造景 ' + countOwned(s.inventory.ownedDecorations) + ' · 设备 ' + countOwned(s.inventory.ownedEquipment) + '</span>' +
+    (Date.now() < t.fertilizerUntil ? '<span class="badge">水草液肥生效中</span>' : '');
+
+  // 水质 chips
+  $('#pTemp').textContent = fmt(t.temperature) + '℃';
+  $('#pRoom').textContent = fmt(t.roomTemperature);
+  $('#pClarity').textContent = Math.round(t.clarity);
+  $('#pFilter').textContent = '过滤 ' + FILTERS[t.filter].name + ' · 效率 ' + Math.round(t.mediaEfficiency * 100) + '%';
+  $('#pOxygen').textContent = Math.round(t.oxygen);
+  $('#pCap').textContent = Math.round(cap);
+  $('#pCycle').textContent = Math.round(t.cycle) + ' / ' + Math.round(t.mediaEfficiency * 100);
+  $('#pEff').textContent = Math.round(t.mediaEfficiency * 100) + '%';
+
+  var tempBad = t.fish.some(function (f) { return !inSafe(FISH_TYPES[f.typeId], t.temperature); });
+  var chipT = document.querySelector('.pchip[data-param="temp"]');
+  var chipC = document.querySelector('.pchip[data-param="clarity"]');
+  var chipO = document.querySelector('.pchip[data-param="oxygen"]');
+  var chipN = document.querySelector('.pchip[data-param="cycle"]');
+  chipT.classList.toggle('warn', tempBad);
+  chipC.classList.toggle('warn', t.clarity < 30);
+  chipO.classList.toggle('warn', t.oxygen < 30 || t.oxygen > cap + 0.5);
+  chipN.classList.toggle('warn', t.cycle < 50 || t.mediaEfficiency < 0.5);
+  [chipT, chipC, chipO, chipN].forEach(function (c) { c.classList.toggle('active', c.dataset.param === ui.param); });
+
+  // tip
+  var tip = currentTip(s);
+  $('#tipLine').innerHTML = tip;
+}
+
+function currentTip(s) {
+  var t = s.tank;
+  if (s.inventory.meds.bacteria > 0 && t.cycle < 70) return '💡 <b>打开「背包」用硝化菌液</b>：把硝化成熟度提上来（到 50 解锁斑马鱼）。';
+  if ((s.inventory.fishBags || []).some(function (b) { return !b.inTank; })) return '🛍️ <b>背包里有打氧袋</b>：打开「背包」把它<b>拖进鱼缸</b>（或点击快速放入），先过温（8 秒）、再过水 3 次，然后入缸。';
+  if ((s.inventory.fishBags || []).some(function (b) { return b.inTank; })) return '🛍️ <b>打氧袋正在过温</b>：点击鱼缸里的袋子打开面板，过温完成后点「过水」3 次，再点入缸。';
+  if (countOwned(s.inventory.ownedDecorations) + countOwned(s.inventory.ownedEquipment) > 0) return '🎒 <b>背包里有待放置的造景 / 设备</b>：拖到鱼缸里的任意位置（落点即位置），或点击快速放入。';
+  if (t.oxygen < 30) return '⚠ <b>溶氧 &lt; 30，鱼在浮头</b>：开灯让水草产氧、装打氧泵，或用应急氧气瓶。';
+  if (t.clarity < 30) return '⚠ <b>水质浑浊</b>：换水 +40（注意温差）；有加热棒时温差只有 1℃。';
+  if (!t.lightOn && t.fish.length) return '💡 开灯后水草才能产氧、鱼心情 +5；<b>睡前记得关灯</b>，鱼睡觉更省氧、更耐离线。';
+  if (t.fish.some(function (f) { return f.sickSince; })) return '⚠ 有鱼得了白点病：去「背包」用<b>白点净</b>，否则会持续掉健康并停产。';
+  if (t.fish.some(function (f) { return f.satiety < 25; })) return '🍚 有鱼饿了：点「喂食」（每鱼 1 粒；饱食 ≥ 85 的鱼会拒食）。';
+  if (t.fish.some(function (f) { return f.pendingCoins > 0; })) return '🪙 点击<b>鱼头上的金币气泡</b>收币（3 秒内连收有连击），或点「收鱼币」。';
+  if (t.cycle >= 50 && s.player.coins >= 80 && t.fish.length < t.capacity) return '🛒 硝化 ≥ 50 了：去商店买条<b>斑马鱼</b>（群游鱼最好两条一起养）。';
+  if (t.fish.length >= t.capacity && s.player.coins >= 300) return '🛒 鱼缸满了：去商店换<b>中缸</b>（容量 4，设备槽和造景槽也更多）。';
+  return '🧳 出门前满足 <b>饱食 ≥ 70 · 清澈 ≥ 60 · 溶氧 ≥ 60 · 滤材 ≥ 60%</b>，触发「安心出门」离线消耗 ×0.6。';
+}
+
+function renderTankOverlays() {
+  var t = state.tank;
+  var veil = $('#clarityVeil');
+  veil.style.opacity = String(Math.min(0.85, Math.pow(1 - t.clarity / 100, 1.25) * 0.9));
+  $('#nightVeil').style.opacity = t.lightOn ? '0' : '0.34';
+  $('#lightBeam').style.opacity = t.lightOn ? '1' : '0';
+}
+
+function renderParamDetail() {
+  var box = $('#paramDetail');
+  if (!ui.param) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  var t = state.tank, now = Date.now();
+  var r = calcRates(state, now);
+  function rowh(name, rate) {
+    var cls = rate > 0.001 ? 'up' : rate < -0.001 ? 'down' : '';
+    return '<div class="prow"><span>' + name + '</span><b class="' + cls + '">' + (rate > 0 ? '+' : '') + fmt(rate, 1) + '/h</b></div>';
+  }
+  function rowTotal(rate) {
+    var cls = rate > 0.001 ? 'up' : rate < -0.001 ? 'down' : '';
+    return '<div class="prow total"><span>合计</span><b class="' + cls + '">' + (rate > 0 ? '+' : '') + fmt(rate, 1) + '/h</b></div>';
+  }
+  var html = '';
+  if (ui.param === 'temp') {
+    html = '<div class="pdetail-title">温度 ' + fmt(t.temperature) + '℃（室温 ' + fmt(t.roomTemperature) + '℃）</div>' +
+      '<div class="prow"><span>自然漂移（向室温 0.6℃/h）</span><b class="' + (r.tempDrift > 0 ? 'up' : r.tempDrift < 0 ? 'down' : '') + '">' + (r.tempDrift > 0 ? '+' : '') + fmt(r.tempDrift, 2) + '℃/h</b></div>' +
+      '<div class="prow"><span>加热棒</span><b>' + (t.heater ? '目标 25℃ · 2℃/h（只加热）' : '未安装') + '</b></div>' +
+      '<div class="prow"><span>换水新水温度（室温 − 2℃）</span><b>' + fmt(roomTemp(now) - 2) + '℃ · 温差最多 ' + (t.heater ? '1' : '2') + '℃</b></div>' +
+      t.fish.map(function (f) {
+        var d = FISH_TYPES[f.typeId], ok = comfortTemp(d, t.temperature);
+        return '<div class="prow"><span>' + f.name + '（' + d.name + ' 舒适 ' + d.comfort[0] + '~' + d.comfort[1] + '℃）</span><b class="' + (ok ? 'up' : 'down') + '">' + (ok ? '舒适' : '不适') + '</b></div>';
+      }).join('') +
+      '<div class="pnote">室温曲线：14:00 最高 26℃，02:00 最低 18℃。高温会降低溶氧上限。</div>';
+  } else if (ui.param === 'clarity') {
+    html = '<div class="pdetail-title">清澈度 ' + Math.round(t.clarity) + ' / 100</div>' +
+      rowh('自然浑浊', r.clarity.natural) +
+      rowh('硝化不足（cycle ' + Math.round(t.cycle) + '）', r.clarity.bio) +
+      rowh('过滤（' + FILTERS[t.filter].name + ' 效率 ' + Math.round(t.mediaEfficiency * 100) + '%）', r.clarity.filter) +
+      rowTotal(r.clarity.total) +
+      '<div class="pnote">每粒鱼食 −2（高级 −1），换水 +40（清澈 ≥ 95 不能换）。清澈 &lt; 15 时鱼健康 −1.5/h。</div>';
+  } else if (ui.param === 'oxygen') {
+    html = '<div class="pdetail-title">溶氧 ' + Math.round(t.oxygen) + ' / 上限 ' + Math.round(r.oxygen.cap) + '</div>' +
+      '<div class="prow"><span>上限 = 100 − max(0, 温度 ' + fmt(t.temperature) + ' − 26) × 4</span><b>' + Math.round(r.oxygen.cap) + '</b></div>' +
+      rowh('打氧泵', r.oxygen.pump) +
+      rowh('过滤（' + FILTERS[t.filter].name + '）', r.oxygen.filter) +
+      rowh('绿植（' + (t.lightOn ? '开灯产氧' : '关灯耗氧') + (r.fert > 1 ? ' · 液肥 ×1.5' : '') + '）', r.oxygen.plants) +
+      rowh('鱼 ×' + t.fish.length + '（' + (t.lightOn ? '活动 −3/条' : '睡觉 −2.2/条') + (t.temperature > 28 ? ' · 高温额外 −1.5/条' : '') + '）', r.oxygen.fish) +
+      rowTotal(r.oxygen.total) +
+      '<div class="pnote">' + (t.oxygen < 15 ? '⚠ 窒息中：健康 −8/h' : t.oxygen < 30 ? '⚠ 浮头：健康 −4/h' : '溶氧 &lt; 30 浮头，&lt; 15 窒息。') + ' 每粒鱼食 −2（高级 −1）。</div>';
+  } else if (ui.param === 'cycle') {
+    html = '<div class="pdetail-title">硝化成熟度 ' + Math.round(t.cycle) + ' / 100 · 滤材效率 ' + Math.round(t.mediaEfficiency * 100) + '%</div>' +
+      rowh('硝化增长（' + FILTERS[t.filter].name + ' +' + FILTERS[t.filter].cycle + ' × eff）', r.cycleRate) +
+      '<div class="prow"><span>滤材效率衰减</span><b class="down">−' + (FILTERS[t.filter].decay * 100).toFixed(2) + '%/h</b></div>' +
+      '<div class="pnote">cycle &lt; 50：鱼健康 −1.5/h；斑马鱼需 ≥ 50，斗鱼需 ≥ 90。<br>清洗滤材：效率 → 100%，<b>cycle −10</b>；硝化滤材包 25 币：效率 → 100%，<b>cycle 不降</b>。</div>';
+  }
+  box.innerHTML = html;
+}
+
+function bar(label, val, color, text) {
+  var w = clamp(val, 0, 100);
+  return '<div class="bar-row"><span class="bar-label">' + label + '</span>' +
+    '<div class="bar-track"><div class="bar-fill" style="width:' + w + '%;background:' + color + '"></div></div>' +
+    '<span class="bar-val">' + text + '</span></div>';
+}
+
+function fishStatusTags(f, t) {
+  var out = [];
+  out.push(f.growth >= 100 ? { label: '成鱼', cls: 'ok' } : { label: '鱼苗', cls: 'info' });
+  if (f.sickSince) out.push({ label: '白点病', cls: 'bad' });
+  if (t.oxygen < 30) out.push({ label: '浮头', cls: 'bad' });
+  if (!t.lightOn) out.push({ label: '睡觉', cls: 'info' });
+  if (f.satiety < 20) out.push({ label: '饥饿', cls: 'warn' });
+  if (f.mood < 20) out.push({ label: '低落', cls: 'warn' });
+  return out;
+}
+
+function renderFishList() {
+  var t = state.tank;
+  if (!t.fish.length) {
+    $('#fishList').innerHTML = '<div class="empty">缸里空空的……去商店买条鱼吧。</div>';
+    return;
+  }
+  $('#fishList').innerHTML = t.fish.map(function (f) {
+    var def = FISH_TYPES[f.typeId];
+    var tags = fishStatusTags(f, t).map(function (x) { return '<span class="tag ' + x.cls + '">' + x.label + '</span>'; }).join('');
+    return '<div class="fish-card">' +
+      '<div class="fish-head"><span class="fish-dot" style="background:' + def.colors.body + '"></span>' +
+      '<b>' + f.name + '</b><span class="fish-species">' + def.name + '</span>' +
+      '<span class="fish-tags">' + tags + '</span></div>' +
+      bar('成长', f.growth, 'var(--bar-growth)', f.growth >= 100 ? '成熟' : Math.round(f.growth) + '%') +
+      bar('饱食', f.satiety, 'var(--bar-satiety)', Math.round(f.satiety)) +
+      bar('心情', f.mood, 'var(--bar-mood)', Math.round(f.mood)) +
+      bar('健康', f.health, 'var(--bar-health)', Math.round(f.health)) +
+      (f.pendingCoins > 0 ? '<div class="fish-pending">🪙 待收 ' + f.pendingCoins + '（' + f.pendingBatches + '/6 期）</div>' : '') +
+      (f.sickSince ? '<div class="fish-pending" style="color:#fca5a5">需要白点净治疗</div>' : '') +
+      '</div>';
+  }).join('');
+}
+
+function timeStr(ts) {
+  var d = new Date(ts);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function renderLog() {
+  var list = state.log.slice(0, 6);
+  if (!list.length) { $('#logList').innerHTML = '<div class="empty">暂无日志</div>'; return; }
+  $('#logList').innerHTML = list.map(function (e) {
+    return '<div class="log-row"><span>' + timeStr(e.at) + '</span>' + e.text + '</div>';
+  }).join('');
+}
+
+// =====================================================================
+// 鱼群渲染（rAF）
+// =====================================================================
+function fishSVG(typeId) {
+  var id = typeId;
+  if (typeId === 'goldfish') {
+    return '<svg viewBox="0 0 104 64">' +
+      '<defs>' +
+        '<radialGradient id="gb-' + id + '" cx="38%" cy="30%" r="80%"><stop offset="0%" stop-color="#fde68a"/><stop offset="45%" stop-color="#fbbf24"/><stop offset="100%" stop-color="#ea580c"/></radialGradient>' +
+        '<linearGradient id="gf-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fdba74"/><stop offset="100%" stop-color="#f97316"/></linearGradient>' +
+      '</defs>' +
+      '<g class="tail"><path d="M36 32 C24 10 6 6 3 17 C10 22 15 27 17 32 C15 37 10 42 3 47 C6 58 24 54 36 32 Z" fill="url(#gf-' + id + ')" opacity=".95"/>' +
+        '<path d="M33 32 C24 20 14 17 10 21 M33 32 C24 44 14 47 10 43" stroke="#ffedd5" stroke-width="1.2" fill="none" opacity=".55"/></g>' +
+      '<ellipse cx="58" cy="33" rx="26" ry="16" fill="url(#gb-' + id + ')"/>' +
+      '<path d="M38 40 C48 50 70 50 80 38 C70 45 50 47 38 40 Z" fill="#fff7d6" opacity=".55"/>' +
+      '<g stroke="#c2410c" stroke-opacity=".28" stroke-width="1.3" fill="none">' +
+        '<path d="M44 25 C47 29 47 35 44 40"/><path d="M52 22 C55 28 55 36 52 44"/><path d="M60 21 C63 28 63 37 60 45"/><path d="M68 23 C71 28 71 36 68 42"/>' +
+      '</g>' +
+      '<path class="fin-dorsal" d="M48 19 C52 4 70 4 74 19 C66 16 56 16 48 19 Z" fill="url(#gf-' + id + ')"/>' +
+      '<g class="fin-pect"><path d="M58 42 C60 52 70 54 73 45 C68 40 63 39 58 42 Z" fill="#fdba74" opacity=".92"/></g>' +
+      '<circle cx="74" cy="27" r="4.6" fill="#fff"/><circle cx="75" cy="27" r="2.9" fill="#1f2937"/><circle cx="76.1" cy="25.9" r="1" fill="#fff"/>' +
+      '<path d="M82 34 C84.5 35 84.5 38 82 39" stroke="#b45309" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+  if (typeId === 'zebrafish') {
+    return '<svg viewBox="0 0 104 64">' +
+      '<defs>' +
+        '<linearGradient id="gb-' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="45%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>' +
+        '<linearGradient id="gf-' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0369a1"/></linearGradient>' +
+        '<clipPath id="cb-' + id + '"><ellipse cx="58" cy="33" rx="27" ry="10.5"/></clipPath>' +
+      '</defs>' +
+      '<g class="tail"><path d="M32 33 L7 19 C14 27 14 29 7 47 Z" fill="url(#gf-' + id + ')"/>' +
+        '<path d="M28 33 L15 26 M28 33 L15 40" stroke="#bae6fd" stroke-width="1.1" fill="none" opacity=".7"/></g>' +
+      '<ellipse cx="58" cy="33" rx="27" ry="10.5" fill="url(#gb-' + id + ')"/>' +
+      '<g clip-path="url(#cb-' + id + ')">' +
+        '<rect x="40" y="18" width="4.5" height="30" fill="#1d4ed8" opacity=".78"/><rect x="49" y="18" width="4.5" height="30" fill="#1d4ed8" opacity=".78"/>' +
+        '<rect x="58" y="18" width="4.5" height="30" fill="#1d4ed8" opacity=".78"/><rect x="67" y="18" width="4.5" height="30" fill="#1d4ed8" opacity=".78"/>' +
+        '<rect x="76" y="18" width="4" height="30" fill="#1d4ed8" opacity=".7"/>' +
+      '</g>' +
+      '<path class="fin-dorsal" d="M50 24 C53 14 66 13 70 24 C63 22 56 22 50 24 Z" fill="url(#gf-' + id + ')"/>' +
+      '<path d="M52 42 C56 48 64 48 68 42 C62 44 57 44 52 42 Z" fill="url(#gf-' + id + ')" opacity=".85"/>' +
+      '<g class="fin-pect"><path d="M60 37 C62 45 69 45 70 39 C66 37 63 36 60 37 Z" fill="#bae6fd" opacity=".9"/></g>' +
+      '<circle cx="77" cy="30" r="3.6" fill="#fff"/><circle cx="78" cy="30" r="2.2" fill="#0f172a"/><circle cx="78.6" cy="29.2" r="0.8" fill="#fff"/>' +
+      '<path d="M84 34 C85.6 34.6 85.6 36 84 36.6" stroke="#0369a1" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+  return '<svg viewBox="0 0 104 64">' +
+    '<defs>' +
+      '<linearGradient id="gb-' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#c084fc"/><stop offset="55%" stop-color="#a855f7"/><stop offset="100%" stop-color="#7e22ce"/></linearGradient>' +
+      '<linearGradient id="gf-' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f9a8d4"/><stop offset="50%" stop-color="#e879f9"/><stop offset="100%" stop-color="#a855f7"/></linearGradient>' +
+    '</defs>' +
+    '<g class="tail"><path d="M35 32 C22 4 2 0 2 15 C8 21 13 27 15 32 C13 37 8 43 2 49 C2 64 22 60 35 32 Z" fill="url(#gf-' + id + ')" opacity=".95"/>' +
+      '<path d="M30 32 C20 16 8 11 5 17 M30 32 C20 48 8 53 5 47 M18 32 C11 27 7 25 5 22 M18 32 C11 37 7 39 5 42" stroke="#fce7f3" stroke-width="1.2" fill="none" opacity=".55"/></g>' +
+    '<path class="fin-dorsal" d="M43 19 C45 0 72 -2 82 18 C70 15 55 16 43 19 Z" fill="url(#gf-' + id + ')" opacity=".92"/>' +
+    '<path d="M43 45 C49 62 74 64 84 47 C72 51 55 49 43 45 Z" fill="url(#gf-' + id + ')" opacity=".92"/>' +
+    '<ellipse cx="54" cy="33" rx="22" ry="15" fill="url(#gb-' + id + ')"/>' +
+    '<path d="M40 40 C48 47 64 47 73 39 C64 43 50 44 40 40 Z" fill="#f5d0fe" opacity=".45"/>' +
+    '<g stroke="#7e22ce" stroke-opacity=".35" stroke-width="1.2" fill="none"><path d="M46 26 C49 30 49 36 46 40"/><path d="M54 23 C57 28 57 37 54 43"/><path d="M62 24 C65 29 65 36 62 42"/></g>' +
+    '<g class="fin-pect"><path d="M57 41 C59 50 67 51 70 44 C65 40 61 39 57 41 Z" fill="#f0abfc" opacity=".92"/></g>' +
+    '<circle cx="70" cy="27" r="4.4" fill="#fff"/><circle cx="71" cy="27" r="2.7" fill="#1e1b4b"/><circle cx="72" cy="25.9" r="0.9" fill="#fff"/>' +
+    '<path d="M77 34 C79.2 35 79.2 37.6 77 38.6" stroke="#6b21a8" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
+    '</svg>';
+}
+
+function createSprite(f) {
+  var el = document.createElement('div');
+  el.className = 'fish';
+  el.dataset.id = f.id;
+  el.dataset.type = f.typeId;
+  el.innerHTML = fishSVG(f.typeId);
+  el.addEventListener('click', function (e) { e.stopPropagation(); onFishTap(f.id); });
+  $('#fishLayer').appendChild(el);
+  var def = FISH_TYPES[f.typeId];
+  var pos = spawnPositions[f.id];
+  if (pos) delete spawnPositions[f.id];
+  var sp = {
+    el: el, id: f.id,
+    x: pos ? clamp(pos.x, 6, 94) : 15 + Math.random() * 70,
+    y: pos ? clamp(pos.y, 14, 78) : 28 + Math.random() * 34,
+    tx: 15 + Math.random() * 70, ty: 24 + Math.random() * 36,
+    flip: 1, nextTurn: 0, feedUntil: 0, feedTx: 0, feedTy: 0,
+    speed: (5.2 + Math.random() * 1.6) * def.speed,
+    phase: Math.random() * Math.PI * 2
+  };
+  fishSprites.set(f.id, sp);
+  return sp;
+}
+
+function triggerFeedSprite(id) {
+  var sp = fishSprites.get(id);
+  if (!sp) return;
+  sp.feedUntil = performance.now() + 2400;
+  sp.feedTx = 22 + Math.random() * 56;
+  sp.feedTy = 28 + Math.random() * 26;
+}
+
+function ensureDecor() {
+  var t = state.tank;
+  var sig = t.decorations.map(function (d) { return d.defId + ':' + d.uid + ':' + Math.round(d.x == null ? 50 : d.x); }).join('|') + '#' + t.decorSlots + '#' + t.size;
+  if (sig === decorSig) return;
+  decorSig = sig;
+  var layer = $('#decorLayer');
+  layer.innerHTML = '';
+  t.decorations.forEach(function (d) {
+    var def = DECOR[d.defId];
+    if (!def) return;
+    var el = document.createElement('div');
+    el.className = 'decor ' + (def.kind === 'decor' ? 'decor-static' : '');
+    el.style.left = clamp(d.x == null ? 50 : d.x, 4, 96) + '%';
+    el.innerHTML = decorSVG(def.id);
+    layer.appendChild(el);
+  });
+}
+
+function equipSVG(type) {
+  if (type === 'filter') {
+    return '<svg viewBox="0 0 64 46" width="58" height="42"><rect x="4" y="4" width="56" height="36" rx="8" fill="#13243c" stroke="#6b8fbf" stroke-width="1.5"/>' +
+      '<rect x="10" y="11" width="44" height="7" rx="3.5" fill="#38bdf8" opacity=".55"/>' +
+      '<path d="M12 32 C18 24 24 24 30 32 C36 40 42 40 50 30" stroke="#7dd3fc" stroke-width="2.2" fill="none" opacity=".8"/>' +
+      '<circle cx="52" cy="14" r="2.5" fill="#34d399"/></svg>';
+  }
+  if (type === 'heater') {
+    return '<svg viewBox="0 0 28 96" width="24" height="82"><rect x="7" y="4" width="14" height="70" rx="7" fill="rgba(190,225,255,.28)" stroke="#9fd0ff" stroke-width="1.6"/>' +
+      '<rect x="10" y="16" width="8" height="48" rx="4" fill="#fb923c" opacity=".75"/>' +
+      '<rect x="10" y="16" width="8" height="20" rx="4" fill="#fde68a" opacity=".8"/>' +
+      '<rect x="11" y="74" width="6" height="9" rx="2" fill="#94a3b8"/>' +
+      '<path d="M4 90 C10 85 18 85 24 90" stroke="#94a3b8" stroke-width="2" fill="none"/></svg>';
+  }
+  if (type === 'airPump') {
+    return '<svg viewBox="0 0 54 44" width="48" height="40"><rect x="4" y="14" width="34" height="26" rx="6" fill="#1e293b" stroke="#7c93b8" stroke-width="1.5"/>' +
+      '<circle cx="21" cy="27" r="6.5" fill="#0ea5e9" opacity=".6"/><circle cx="21" cy="27" r="2.5" fill="#e0f2fe" opacity=".7"/>' +
+      '<path d="M38 22 C44 18 48 16 50 10" stroke="#7c93b8" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M16 40 L30 40" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/></svg>';
+  }
+  return '<svg viewBox="0 0 52 44" width="48" height="40"><rect x="6" y="4" width="40" height="22" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1.5"/>' +
+    '<path d="M16 26 L36 26 L31 38 L21 38 Z" fill="#475569"/>' +
+    '<circle cx="26" cy="15" r="4" fill="#fbbf24"/><rect x="12" y="12" width="6" height="6" rx="1.5" fill="#0ea5e9" opacity=".7"/></svg>';
+}
+
+function ensureEquip() {
+  var t = state.tank;
+  var pos = t.equipPos || {};
+  var sig = [t.filter,
+    t.heater ? 'h' + Math.round(pos.heater != null ? pos.heater : 84) : '',
+    t.airPump ? 'a' + Math.round(pos.airPump != null ? pos.airPump : 8) : '',
+    t.autoFeeder ? 'f' + Math.round(pos.autoFeeder != null ? pos.autoFeeder : 50) : ''].join('|');
+  if (sig === equipSig) return;
+  equipSig = sig;
+  var layer = $('#equipLayer');
+  layer.innerHTML = '';
+  function add(cls, x, svg) {
+    var el = document.createElement('div');
+    el.className = 'eq ' + cls;
+    el.style.left = clamp(x, 4, 96) + '%';
+    el.innerHTML = svg;
+    layer.appendChild(el);
+  }
+  if (t.filter) add('top', pos.filter != null ? pos.filter : 90, equipSVG('filter'));
+  if (t.heater) add('bottom', pos.heater != null ? pos.heater : 84, equipSVG('heater'));
+  if (t.airPump) add('bottom', pos.airPump != null ? pos.airPump : 8, equipSVG('airPump'));
+  if (t.autoFeeder) add('top', pos.autoFeeder != null ? pos.autoFeeder : 50, equipSVG('autoFeeder'));
+}
+
+function decorSVG(id) {
+  switch (id) {
+    case 'elodea':
+      return '<svg viewBox="0 0 60 120" width="56" height="112"><g stroke="#22c55e" stroke-width="4" fill="none" stroke-linecap="round">' +
+        '<path d="M18 118 C14 80 22 50 16 20"/><path d="M30 118 C34 84 28 56 34 30"/><path d="M44 118 C40 88 48 64 42 44"/>' +
+        '<g stroke="#4ade80" stroke-width="3"><path d="M16 90 l-8 -4"/><path d="M16 70 l8 -5"/><path d="M34 88 l8 -5"/><path d="M34 62 l-8 -4"/><path d="M42 84 l8 -4"/></g></g></svg>';
+    case 'moss':
+      return '<svg viewBox="0 0 72 52" width="68" height="50"><g fill="#2f9e44"><circle cx="18" cy="36" r="12"/><circle cx="36" cy="30" r="14"/><circle cx="54" cy="37" r="11"/><circle cx="44" cy="43" r="9"/></g>' +
+        '<g fill="#51cf66"><circle cx="22" cy="28" r="5"/><circle cx="40" cy="22" r="6"/><circle cx="56" cy="31" r="4"/></g></svg>';
+    case 'anubias':
+      return '<svg viewBox="0 0 82 92" width="76" height="86"><g fill="#15803d"><path d="M41 90 C30 72 10 62 8 44 C26 46 37 58 41 72 Z"/><path d="M41 90 C52 72 72 62 74 44 C56 46 45 58 41 72 Z"/>' +
+        '<path d="M41 86 C33 62 37 36 41 16 C45 36 49 62 41 86 Z" fill="#16a34a"/></g>' +
+        '<g stroke="#86efac" stroke-width="1.5" fill="none"><path d="M41 82 L41 24"/><path d="M41 68 L20 48"/><path d="M41 68 L62 48"/></g></svg>';
+    case 'sand':
+      return '<svg viewBox="0 0 200 30" width="220" height="30" preserveAspectRatio="none"><path d="M0 30 L0 16 C40 6 80 22 120 12 C160 4 180 18 200 12 L200 30 Z" fill="#d8bd92" opacity=".95"/></svg>';
+    case 'stone':
+      return '<svg viewBox="0 0 92 62" width="84" height="56"><path d="M8 58 C4 42 18 30 32 28 C40 12 64 14 70 30 C84 34 88 48 82 58 Z" fill="#94a3b8"/>' +
+        '<path d="M24 36 C34 28 52 28 62 38" stroke="#cbd5e1" stroke-width="3" fill="none" opacity=".55"/></svg>';
+    case 'driftwood':
+      return '<svg viewBox="0 0 124 82" width="110" height="72"><path d="M6 76 C24 64 30 46 44 42 C58 38 62 22 80 18 C92 16 100 22 114 14" stroke="#8b5e34" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+        '<path d="M54 40 C60 54 72 60 86 58" stroke="#7c4f2a" stroke-width="6" fill="none" stroke-linecap="round"/></svg>';
+  }
+  return '';
+}
+
+var lastTs = 0;
+function frame(ts) {
+  var dt = Math.min(0.05, (ts - lastTs) / 1000 || 0);
+  lastTs = ts;
+  if (!state) { requestAnimationFrame(frame); return; }
+  var t = state.tank;
+  var now = performance.now();
+  var sleeping = !t.lightOn;
+  var gasping = t.oxygen < 30;
+
+  // 同步 sprite
+  var ids = {};
+  t.fish.forEach(function (f) { ids[f.id] = true; });
+  Array.from(fishSprites.keys()).forEach(function (id) {
+    if (!ids[id]) {
+      var sp = fishSprites.get(id);
+      if (sp && sp.el && sp.el.parentNode) sp.el.parentNode.removeChild(sp.el);
+      fishSprites.delete(id);
+      var bub = coinBubbles.get(id);
+      if (bub && bub.parentNode) bub.parentNode.removeChild(bub);
+      coinBubbles.delete(id);
+    }
+  });
+  t.fish.forEach(function (f) { if (!fishSprites.has(f.id)) createSprite(f); });
+
+  t.fish.forEach(function (f) {
+    var sp = fishSprites.get(f.id);
+    if (!sp) return;
+    var def = FISH_TYPES[f.typeId];
+    var sick = !!f.sickSince;
+    var feeding = now < sp.feedUntil;
+    var feedT = feeding ? (1 - (sp.feedUntil - now) / 2400) : 0;
+
+    var ex = sp.tx, ey = sp.ty;
+    var spd = sp.speed * (sleeping ? 0.3 : 1) * (sick ? 0.5 : 1);
+    if (feeding) {
+      ex = sp.feedTx; ey = sp.feedTy; spd = sp.speed * 2.4;
+    } else if (gasping) {
+      ey = 9 + ((sp.phase % 1) * 5);
+      spd = sp.speed * 0.8;
+    } else if (sleeping) {
+      ey = 60 + ((sp.phase % 1) * 14);
+    }
+
+    var dx = ex - sp.x, dy = ey - sp.y;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > 0.4) {
+      var step = Math.min(dist, spd * dt);
+      sp.x += dx / dist * step;
+      sp.y += dy / dist * step;
+      if (Math.abs(dx) > 0.35) sp.flip = dx >= 0 ? 1 : -1;
+    }
+    sp.x = clamp(sp.x, 5, 95);
+    sp.y = clamp(sp.y, 8, 82);
+
+    if (dist < 2.2 || now > sp.nextTurn) {
+      sp.tx = 8 + Math.random() * 84;
+      sp.ty = 22 + Math.random() * 56;
+      sp.nextTurn = now + 2200 + Math.random() * 4200;
+    }
+
+    var size = 0.72 + clamp(f.growth, 0, 100) / 100 * 0.45;
+    var bob = Math.sin(now / 520 + sp.phase) * 1.2;
+    sp.el.style.left = sp.x + '%';
+    sp.el.style.top = (sp.y + bob * 0.25) + '%';
+    sp.el.style.transform = 'translate(-50%,-50%) scaleX(' + sp.flip + ') scale(' + size.toFixed(3) + ')';
+    sp.el.classList.toggle('is-sick', sick);
+    sp.el.classList.toggle('is-sleep', sleeping && !sick);
+    sp.el.classList.toggle('is-gasp', gasping && !sleeping);
+
+    // 金币气泡
+    var bubble = coinBubbles.get(f.id);
+    if (f.pendingCoins > 0) {
+      if (!bubble) {
+        bubble = document.createElement('button');
+        bubble.className = 'coin-bubble';
+        bubble.addEventListener('click', function (e) { e.stopPropagation(); onCollectFish(f.id); });
+        $('#fxLayer').appendChild(bubble);
+        coinBubbles.set(f.id, bubble);
+      }
+      var txt = '🪙 +' + f.pendingCoins;
+      if (bubble.textContent !== txt) bubble.textContent = txt;
+      bubble.style.left = sp.x + '%';
+      bubble.style.top = (Math.max(5, sp.y - 9)) + '%';
+    } else if (bubble) {
+      if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
+      coinBubbles.delete(f.id);
+    }
+  });
+
+  requestAnimationFrame(frame);
+}
+
+// =====================================================================
+// 特效
+// =====================================================================
+function floatText(xPct, yPct, text, cls) {
+  var d = document.createElement('div');
+  d.className = 'float-text ' + (cls || '');
+  d.textContent = text;
+  d.style.left = xPct + '%';
+  d.style.top = yPct + '%';
+  $('#fxLayer').appendChild(d);
+  setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1300);
+}
+
+function spawnFood(n, premium) {
+  for (var i = 0; i < n; i++) {
+    (function (i) {
+      var p = document.createElement('div');
+      p.className = 'food-pellet' + (premium ? ' premium' : '');
+      p.style.left = (22 + Math.random() * 56) + '%';
+      p.style.animationDelay = (i * 0.08) + 's';
+      $('#fxLayer').appendChild(p);
+      setTimeout(function () { if (p.parentNode) p.parentNode.removeChild(p); }, 1500 + i * 90);
+    })(i);
+  }
+}
+
+var bubbleTick = 0;
+function spawnAmbientBubble() {
+  if (!state) return;
+  if (state.tank.lightOn === true) { /* 开灯也冒泡，正常 */ }
+  var layer = $('#fxLayer');
+  if (layer.childElementCount > 45) return;
+  bubbleTick++;
+  if (bubbleTick % 2 !== 0) return;
+  var b = document.createElement('div');
+  b.className = 'bubble';
+  var size = 4 + Math.random() * 8;
+  b.style.width = size + 'px';
+  b.style.height = size + 'px';
+  b.style.left = (8 + Math.random() * 84) + '%';
+  b.style.animationDuration = (4 + Math.random() * 4) + 's';
+  layer.appendChild(b);
+  setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 9000);
+}
+
+function toast(msg, kind) {
+  var wrap = $('#toasts');
+  while (wrap.children.length >= 3) wrap.removeChild(wrap.firstChild);
+  var d = document.createElement('div');
+  d.className = 'toast ' + (kind || '');
+  d.textContent = msg;
+  wrap.appendChild(d);
+  setTimeout(function () { d.classList.add('out'); }, 2300);
+  setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 2750);
+}
+
+// =====================================================================
+// 交互
+// =====================================================================
+function onFishTap(id) {
+  var now = performance.now();
+  var rec = taps.get(id) || { n: 0, t: 0 };
+  if (now - rec.t > 5000) rec = { n: 0, t: now };
+  rec.n++; rec.t = now;
+  taps.set(id, rec);
+  var sp = fishSprites.get(id);
+  if (rec.n >= 3) {
+    taps.set(id, { n: 0, t: 0 });
+    state.tank.fish.forEach(function (f) {
+      f.mood = clamp(f.mood - 5, 0, 100);
+      f.health = clamp(f.health - 0.5, 0, 100);
+    });
+    floatText(sp ? sp.x : 50, Math.max(10, (sp ? sp.y : 40) - 14), '别敲玻璃！', 'bad');
+    toast('别敲玻璃！鱼受惊了：全缸心情 −5、健康 −0.5', 'warn');
+    logPush(state, '敲玻璃：全缸鱼心情 −5、健康 −0.5');
+    saveNow();
+  } else if (sp) {
+    floatText(sp.x, Math.max(8, sp.y - 10), '🫧', 'small');
+  }
+}
+
+function onCollectFish(id) {
+  var sp = fishSprites.get(id);
+  var res = collectAction(id);
+  if (!res.ok) { toast(res.msg, 'warn'); return; }
+  var now = performance.now();
+  if (now - lastCollectAt < 3000) combo++; else combo = 1;
+  lastCollectAt = now;
+  if (sp) floatText(sp.x, Math.max(8, sp.y - 12), '+' + res.total + ' 🪙', 'gold');
+  if (combo >= 2) floatText(sp ? sp.x : 50, Math.max(4, (sp ? sp.y : 40) - 21), '连击 ×' + combo, 'gold small');
+  toast('收鱼币 +' + res.total + (combo >= 2 ? '（连击 ×' + combo + '）' : ''), 'ok');
+  saveNow();
+  renderAll();
+}
+
+function collectAll() {
+  var res = collectAction();
+  if (!res.ok) { toast(res.msg, 'warn'); return; }
+  floatText(50, 28, '+' + res.total + ' 🪙', 'gold');
+  toast('收鱼币 +' + res.total + '（' + res.count + ' 条鱼，' + res.batches + ' 期）', 'ok');
+  saveNow();
+  renderAll();
+}
+
+// =====================================================================
+// 商店 / 道具 UI
+// =====================================================================
+function itemMeta(item) {
+  var type = item.type, def = item.def, icon = '📦', desc = '';
+  if (type === 'tank') {
+    icon = def.id === 'small' ? '🫙' : def.id === 'medium' ? '🪣' : '🏞️';
+    desc = def.dims + ' · 容量 ' + def.capacity + ' 条鱼 · 设备槽 ' + def.equipmentSlots + ' · 造景槽 ' + def.decorSlots + '；换缸保留全部内容';
+  } else if (type === 'fish') {
+    icon = def.id === 'goldfish' ? '🐠' : def.id === 'zebrafish' ? '🐟' : '🐠';
+    desc = '购买后装入充水充氧打氧袋（入缸前需过温过水）· 产币 ' + def.produce + '/2h · 舒适 ' + def.comfort[0] + '~' + def.comfort[1] + '℃ · ' + def.desc + (def.unlockCycle ? ' · 硝化 ≥ ' + def.unlockCycle : '');
+  } else if (type === 'filter') {
+    icon = '🧹';
+    desc = '清澈 +' + def.clarity + '×eff · 溶氧 +' + def.oxygen + '×eff · 硝化 +' + def.cycle + '×eff/h · 效率 −' + (def.decay * 100).toFixed(2) + '%/h';
+  } else if (type === 'equipment') {
+    icon = def.id === 'heater' ? '♨️' : def.id === 'airPump' ? '🫧' : '🍽️';
+    desc = def.desc;
+  } else if (type === 'decor') {
+    icon = def.kind === 'plant' ? (def.id === 'moss' ? '🪴' : '🌿') : (def.id === 'sand' ? '🟫' : def.id === 'stone' ? '🪨' : '🪵');
+    desc = def.desc;
+  } else if (type === 'consumable') {
+    icon = def.icon; desc = def.desc;
+  }
+  return { icon: icon, desc: desc };
+}
+
+function shopCard(id) {
+  var item = findItem(id), type = item.type, def = item.def;
+  var check = canBuy(state, id);
+  var meta = itemMeta(item);
+  var stockLine = '';
+  if (type === 'consumable') stockLine = '<div class="stock">库存 ' + getStock(state, id) + '</div>';
+  if (type === 'fish') {
+    var cnt = (state.inventory.fishBags || []).filter(function (b) { return b.typeId === id; }).length;
+    if (cnt > 0) stockLine = '<div class="stock">背包中 ' + cnt + ' 袋待入缸</div>';
+  }
+  if (type === 'equipment' || type === 'filter') {
+    var ec = state.inventory.ownedEquipment[id] || 0;
+    if (ec > 0) stockLine = '<div class="stock">背包中有 ' + ec + ' 件待安装</div>';
+  }
+  if (type === 'decor') {
+    var dc = state.inventory.ownedDecorations[id] || 0;
+    if (dc > 0) stockLine = '<div class="stock">背包中有 ' + dc + ' 件待摆放</div>';
+  }
+  var priceLine;
+  if (def.price > 0) priceLine = '<div class="price">🪙 ' + def.price + '</div>';
+  else priceLine = '<div class="price muted">' + (type === 'tank' ? '初始鱼缸' : '初始自带') + '</div>';
+  var btn;
+  if (check.ok) {
+    var label = type === 'consumable' ? '购买' : (type === 'fish' ? '购买（打氧袋）' : '购买（放背包）');
+    btn = '<button class="btn primary buy-btn" data-buy="' + id + '">' + label + '</button>';
+  } else {
+    btn = '<button class="btn buy-btn" disabled>' + (check.msg || '不可购买') + '</button>';
+  }
+  return '<div class="card' + (check.ok ? '' : ' disabled') + '">' +
+    '<div class="card-icon">' + meta.icon + '</div>' +
+    '<div class="card-title">' + def.name + '</div>' +
+    '<div class="card-desc">' + meta.desc + '</div>' +
+    stockLine +
+    '<div class="card-foot">' + priceLine + btn + '</div>' +
+    '</div>';
+}
+
+function renderInstalledPanel() {
+  var s = state, t = s.tank;
+  var items = [];
+  items.push('<span class="inst">过滤器：' + FILTERS[t.filter].name + '（效率 ' + Math.round(t.mediaEfficiency * 100) + '%）</span>');
+  if (t.heater) items.push('<span class="inst">加热棒（25℃）<button class="mini-btn" data-uninstall="heater">卸下</button></span>');
+  if (t.airPump) items.push('<span class="inst">打氧泵<button class="mini-btn" data-uninstall="airPump">卸下</button></span>');
+  if (t.autoFeeder) items.push('<span class="inst">自动喂食器<button class="mini-btn" data-uninstall="autoFeeder">卸下</button></span>');
+  var decos = t.decorations.map(function (d) {
+    return '<span class="inst">' + DECOR[d.defId].name + '（' + Math.round(d.x == null ? 50 : d.x) + '%）<button class="mini-btn" data-remove-decor="' + d.uid + '">收回</button></span>';
+  }).join('');
+  return '<div class="installed">' +
+    '<div class="inst-title">已安装设备（' + usedEquipmentSlots(t) + '/' + t.equipmentSlots + ' 槽，过滤器占 1）</div>' +
+    '<div class="inst-list">' + items.join('') + '</div>' +
+    '<div class="inst-title">已摆放造景（' + t.decorations.length + '/' + t.decorSlots + ' 槽，心情合计上限 15）</div>' +
+    '<div class="inst-list">' + (decos || '<span class="inst">暂无造景</span>') + '</div>' +
+    '</div>';
+}
+
+function tankPickerHtml() {
+  var s = state, t = s.tank;
+  if (TANK_ORDER.indexOf(ui.tankChoice) < 0) ui.tankChoice = 'medium';
+  var sizes = TANK_ORDER.map(function (id) {
+    var d = TANKS[id];
+    var cur = t.size === id;
+    return '<button class="tsize' + (ui.tankChoice === id ? ' active' : '') + '" data-tanksize="' + id + '">' +
+      '<b>' + d.name + ' ' + d.dim + (cur ? ' · 当前' : '') + '</b>' +
+      '<span>' + d.dims + '</span>' +
+      '<em>' + (d.price > 0 ? '🪙 ' + d.price : '初始鱼缸') + '</em></button>';
+  }).join('');
+  var d = TANKS[ui.tankChoice];
+  var check = canBuy(s, d.id);
+  var priceLine = d.price > 0 ? '<div class="price">🪙 ' + d.price + '</div>' : '<div class="price muted">初始鱼缸</div>';
+  var btn;
+  if (check.ok) btn = '<button class="btn primary buy-btn" data-buy="' + d.id + '">换缸</button>';
+  else btn = '<button class="btn buy-btn" disabled>' + (check.msg || '不可购买') + '</button>';
+  var curName = TANKS[t.size].name + ' ' + TANKS[t.size].dim + '（' + TANKS[t.size].dims + '）';
+  return '<div class="tank-picker">' + sizes + '</div>' +
+    '<div class="tank-preview">' +
+      '<div class="tank-figure"><div class="fig-tank ' + d.id + '"></div></div>' +
+      '<div class="tp-main">' +
+        '<h4>' + d.name + ' · ' + d.dim + (t.size === d.id ? '（当前鱼缸）' : '') + '</h4>' +
+        '<div style="font-size:11.5px;color:#93a8ca">' + d.dims + ' · 当前：' + curName + '</div>' +
+        '<div class="tp-specs"><span class="tp-spec">容量 ' + d.capacity + ' 条鱼</span><span class="tp-spec">设备槽 ' + d.equipmentSlots + '</span><span class="tp-spec">造景槽 ' + d.decorSlots + '</span><span class="tp-spec">换缸保留鱼 / 设备 / 造景 / 水质 / 硝化</span></div>' +
+        '<div class="tp-foot">' + priceLine + btn + '</div>' +
+      '</div>' +
+    '</div>';
+}
+
+function renderShop() {
+  var m = $('#shopModal');
+  if (!ui.shopOpen) { m.classList.add('hidden'); return; }
+  m.classList.remove('hidden');
+  var s = state;
+  var tabs = SHOP_TABS.map(function (t) {
+    return '<button class="tab' + (t.id === ui.shopTab ? ' active' : '') + '" data-tab="' + t.id + '">' + t.name + '</button>';
+  }).join('');
+  var ids = SHOP_ITEMS[ui.shopTab] || [];
+  var extra = '';
+  var cards = '';
+  if (ui.shopTab === 'tanks') {
+    extra = tankPickerHtml() + renderInstalledPanel();
+  } else {
+    cards = '<div class="card-grid">' + ids.map(function (id) { return shopCard(id); }).join('') + '</div>';
+  }
+  m.innerHTML = '<div class="modal shop">' +
+    '<div class="modal-head"><h3>🛒 商店</h3><div class="shop-coins">🪙 <b>' + s.player.coins + '</b></div>' +
+    '<button class="icon-btn" data-close="shop">✕</button></div>' +
+    '<div class="tabs">' + tabs + '</div>' +
+    '<div class="shop-body">' + extra + cards + '</div>' +
+    '<div class="modal-foot">鱼缸按尺寸选择（只能升级，换缸保留全部内容）；鱼苗装进打氧袋、设备与造景先放进背包，拖进鱼缸放置；消耗品可叠加。</div>' +
+    '</div>';
+  $$('#shopModal .tab').forEach(function (b) {
+    b.onclick = function () { ui.shopTab = b.dataset.tab; renderShop(); };
+  });
+  $$('#shopModal [data-tanksize]').forEach(function (b) {
+    b.onclick = function () { ui.tankChoice = b.dataset.tanksize; renderShop(); };
+  });
+  $$('#shopModal [data-buy]').forEach(function (b) {
+    b.onclick = function () { handleBuyClick(b.dataset.buy); };
+  });
+  $$('#shopModal [data-uninstall]').forEach(function (b) {
+    b.onclick = function () { uninstallEquipment(b.dataset.uninstall); };
+  });
+  $$('#shopModal [data-remove-decor]').forEach(function (b) {
+    b.onclick = function () { removeDecoration(b.dataset.removeDecor); };
+  });
+  var closeBtn = document.querySelector('#shopModal [data-close="shop"]');
+  if (closeBtn) closeBtn.onclick = function () { ui.shopOpen = false; renderShop(); };
+}
+
+function uninstallEquipment(id) {
+  var s = state, t = s.tank;
+  if (id === 'heater' && t.heater) { t.heater = null; }
+  else if (id === 'airPump' && t.airPump) { t.airPump = false; }
+  else if (id === 'autoFeeder' && t.autoFeeder) { t.autoFeeder = null; }
+  else return;
+  s.inventory.ownedEquipment[id] = (s.inventory.ownedEquipment[id] || 0) + 1;
+  equipSig = '';
+  logPush(s, '卸下「' + EQUIPMENT[id].name + '」，已放回背包');
+  saveNow();
+  renderAll(); renderShop(); renderBag();
+}
+
+function removeDecoration(uid) {
+  var s = state, t = s.tank;
+  var idx = -1;
+  t.decorations.forEach(function (d, i) { if (d.uid === uid) idx = i; });
+  if (idx < 0) return;
+  var removed = t.decorations.splice(idx, 1)[0];
+  s.inventory.ownedDecorations[removed.defId] = (s.inventory.ownedDecorations[removed.defId] || 0) + 1;
+  logPush(s, '收回「' + DECOR[removed.defId].name + '」，已放回背包');
+  decorSig = '';
+  saveNow();
+  renderAll(); renderShop(); renderBag();
+}
+
+function handleBuyClick(id) {
+  var check = canBuy(state, id);
+  if (!check.ok) { toast(check.msg || '无法购买', 'warn'); return; }
+  var item = findItem(id);
+  if (check.confirm === 'replace_tank') {
+    var d = item.def;
+    openConfirm('更换鱼缸', '换缸不可撤销：鱼、设备、造景、水质和硝化都会保留。花费 ' + d.price + ' 币换上「' + d.name + ' ' + d.dim + '」（' + d.dims + '，容量 ' + d.capacity + ' 条）？',
+      function () { doBuy(id, { confirmed: true }); }, '换缸');
+  } else {
+    doBuy(id, {});
+  }
+}
+
+function doBuy(id, opts) {
+  var item = findItem(id);
+  if (!item) return;
+  var price = item.def.price;
+  var res = buy(state, id, opts || {});
+  if (!res.ok) {
+    if (res.needConfirm) { handleBuyClick(id); return; }
+    toast(res.msg || '购买失败', 'warn');
+    return;
+  }
+  var extra = '';
+  if (item.type === 'fish') extra = '，已装进打氧袋放在背包';
+  else if (item.type === 'filter' || item.type === 'equipment' || item.type === 'decor') extra = '，已放入背包';
+  toast('已购买「' + item.def.name + '」 −' + price + ' 🪙' + extra, 'ok');
+  logPush(state, '购买「' + item.def.name + '」 −' + price + ' 币');
+  decorSig = '';
+  saveNow();
+  renderAll(); renderShop(); renderBag();
+}
+
+function openConfirm(title, text, onYes, yesLabel) {
+  var m = $('#confirmModal');
+  m.innerHTML = '<div class="modal small">' +
+    '<h3>' + title + '</h3>' +
+    '<p class="confirm-text">' + text + '</p>' +
+    '<div class="modal-actions"><button class="btn" id="cfNo">取消</button>' +
+    '<button class="btn primary" id="cfYes">' + (yesLabel || '确定') + '</button></div>' +
+    '</div>';
+  m.classList.remove('hidden');
+  $('#cfNo').onclick = function () { m.classList.add('hidden'); };
+  $('#cfYes').onclick = function () { m.classList.add('hidden'); onYes(); };
+}
+
+function openReplaceDialog(id, candidates) {
+  var item = findItem(id);
+  var m = $('#confirmModal');
+  var list = candidates.map(function (c) {
+    return '<button class="btn" data-replace="' + c.key + '">替换 ' + c.label + '</button>';
+  }).join('');
+  m.innerHTML = '<div class="modal small">' +
+    '<h3>槽位已满</h3>' +
+    '<p class="confirm-text">选择要用「' + item.def.name + '」替换的项（被替换的物品会回到背包，不会丢失）：</p>' +
+    '<div class="replace-list">' + list + '</div>' +
+    '<div class="modal-actions"><button class="btn" id="cfNo">取消</button></div>' +
+    '</div>';
+  m.classList.remove('hidden');
+  $$('#confirmModal [data-replace]').forEach(function (b) {
+    b.onclick = function () {
+      m.classList.add('hidden');
+      doBuy(id, { confirmed: true, replaceKey: b.dataset.replace });
+    };
+  });
+  $('#cfNo').onclick = function () { m.classList.add('hidden'); };
+}
+
+function handleTankDrop(kind, id, x, y) {
+  var res;
+  if (kind === 'bag') res = placeFishBag(id, x, Math.min(y, 32));
+  else if (kind === 'decor') res = placeDecorFromBag(id, x);
+  else if (kind === 'equip') res = installEquipmentFromBag(id, x);
+  else return;
+  toast(res.msg || (res.ok ? '已放入' : '无法放入'), res.ok ? 'ok' : 'warn');
+  if (res.ok) { spawnDropFx(x, y); saveNow(); }
+  renderAll(); renderBag(); renderShop();
+}
+
+function quickPlace(code) {
+  var parts = String(code || '').split(':');
+  var kind = parts[0], id = parts[1];
+  handleTankDrop(kind, id, 50, 22);
+}
+
+function spawnDropFx(x, y) {
+  var r = document.createElement('div');
+  r.className = 'float-text';
+  r.textContent = '💧';
+  r.style.left = clamp(x, 4, 96) + '%';
+  r.style.top = clamp(y, 8, 90) + '%';
+  $('#fxLayer').appendChild(r);
+  setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 1300);
+}
+
+// ---- 缸内打氧袋渲染 ----
+function renderTankBags() {
+  var layer = $('#fishBagLayer');
+  var bags = (state.inventory.fishBags || []).filter(function (b) { return b.inTank; });
+  var ids = {};
+  bags.forEach(function (b) { ids[b.id] = true; });
+  Array.from(bagEls.keys()).forEach(function (id) {
+    if (!ids[id]) {
+      var old = bagEls.get(id);
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      bagEls.delete(id);
+    }
+  });
+  var now = Date.now();
+  bags.forEach(function (b) {
+    var el = bagEls.get(b.id);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'fish-bag';
+      el.innerHTML = '<div class="bag-neck"></div><div class="bag-tie"></div>' +
+        '<div class="bag-plastic"><div class="bag-water"></div><div class="bag-fish">' + fishSVG(b.typeId) + '</div></div>' +
+        '<div class="bag-tag"></div>';
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        ui.selectedBag = (ui.selectedBag === b.id) ? null : b.id;
+        renderBagPopover();
+      });
+      layer.appendChild(el);
+      bagEls.set(b.id, el);
+    }
+    el.style.left = clamp(b.x, 12, 88) + '%';
+    el.style.top = clamp(b.y, 8, 34) + '%';
+    var done = bagThermoDone(b, now);
+    var ready = done && b.mix >= MIX_STEPS;
+    el.classList.toggle('thermo-ready', ready);
+    el.classList.toggle('selected', ui.selectedBag === b.id);
+    var tag = el.querySelector('.bag-tag');
+    var txt = ready ? '可入缸 ✓' : (done ? '过水 ' + b.mix + '/' + MIX_STEPS : '过温 ' + Math.round(bagProgress(b, now) * 100) + '%');
+    if (tag && tag.textContent !== txt) tag.textContent = txt;
+  });
+}
+
+function renderBagPopover() {
+  var box = $('#bagPopover');
+  var s = state, now = Date.now();
+  var bag = null;
+  (s.inventory.fishBags || []).forEach(function (b) { if (b.id === ui.selectedBag && b.inTank) bag = b; });
+  if (!bag) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+  var def = FISH_TYPES[bag.typeId];
+  var p = bagProgress(bag, now);
+  var done = p >= 1;
+  var ready = done && bag.mix >= MIX_STEPS;
+  var plan = bagReleasePlan(bag, now);
+  var pips = '';
+  for (var i = 0; i < MIX_STEPS; i++) pips += '<i class="bp-pip' + (i < bag.mix ? ' on' : '') + '"></i>';
+  var mixDisabled = !(done && bag.mix < MIX_STEPS);
+  box.innerHTML = '<h4>🛍️ ' + bag.name + ' · ' + def.name + '<button class="icon-btn" id="bpClose">✕</button></h4>' +
+    '<div class="bp-row"><span>袋内水温 / 缸温</span><b>' + fmt(bagTempOf(bag, now)) + '℃ / ' + fmt(s.tank.temperature) + '℃</b></div>' +
+    '<div class="bp-row"><span>过温进度</span><b class="' + (done ? 'ok' : '') + '">' + Math.round(p * 100) + '%</b></div>' +
+    '<div class="bp-bar"><i style="width:' + Math.round(p * 100) + '%"></i></div>' +
+    '<div class="bp-row"><span>过水（兑入缸水）</span><div class="bp-pips">' + pips + '</div></div>' +
+    '<div class="bp-row" style="font-size:11px;color:#7f95b9">' + (ready ? '✓ 完成过温过水，入缸心情 +5' : '未完成直接入缸：健康 −' + plan.healthPenalty + '、心情 −' + plan.moodPenalty + (plan.sickChance ? '、' + Math.round(plan.sickChance * 100) + '% 白点病' : '')) + '</div>' +
+    '<div class="bp-actions">' +
+      '<button class="btn small' + (mixDisabled ? '' : ' primary') + '" id="bpMix"' + (mixDisabled ? ' disabled' : '') + '>过水 ' + bag.mix + '/' + MIX_STEPS + '</button>' +
+      '<button class="btn small' + (ready ? ' primary' : '') + '" id="bpRelease">' + (ready ? '入缸' : '直接入缸…') + '</button>' +
+      '<button class="btn small" id="bpBack">取回背包</button>' +
+    '</div>';
+  box.classList.remove('hidden');
+  var wrap = $('#tank');
+  var bw = wrap.clientWidth;
+  var px = (clamp(bag.x, 12, 88) / 100) * bw;
+  box.style.left = clamp(px - 115, 8, Math.max(8, bw - 238)) + 'px';
+  $('#bpMix').onclick = function () { var r = mixBagWater(bag.id); toast(r.msg, r.ok ? 'ok' : 'warn'); if (r.ok) saveNow(); renderAll(); renderBag(); };
+  $('#bpRelease').onclick = function () { tryReleaseBag(bag.id); };
+  $('#bpBack').onclick = function () { var r = takeBagBack(bag.id); toast(r.msg, 'ok'); saveNow(); renderAll(); renderBag(); };
+  $('#bpClose').onclick = function () { ui.selectedBag = null; renderBagPopover(); renderTankBags(); };
+}
+
+function tryReleaseBag(bagId) {
+  var res = releaseBag(bagId, {});
+  if (res.ok) {
+    toast(res.msg, 'ok');
+    saveNow(); renderAll(); renderBag(); renderShop();
+    return;
+  }
+  if (res.needConfirm) {
+    openConfirm('入缸确认', res.needConfirm.reasons.join('<br><br>') + '<br><br>确定仍然入缸吗？', function () {
+      var r2 = releaseBag(bagId, { confirmed: true });
+      toast(r2.msg || (r2.ok ? '入缸完成' : '无法入缸'), r2.ok ? 'ok' : 'warn');
+      if (r2.ok) saveNow();
+      renderAll(); renderBag(); renderShop();
+    }, '仍然入缸');
+    return;
+  }
+  toast(res.msg || '无法入缸', 'warn');
+}
+
+function updateBagLive() {
+  if (!ui.bagOpen) return;
+  var el = $('#bagDrawer');
+  if (!el || el.classList.contains('hidden')) return;
+  var now = Date.now();
+  (state.inventory.fishBags || []).forEach(function (b) {
+    if (!b.inTank) return;
+    var p = bagProgress(b, now), done = p >= 1;
+    var st = done ? (b.mix >= MIX_STEPS ? '已过温过水，可以入缸' : '过温完成 · 过水 ' + b.mix + '/' + MIX_STEPS) : '过温中 ' + Math.round(p * 100) + '%';
+    Array.from(el.querySelectorAll('[data-bagstatus="' + b.id + '"]')).forEach(function (n) { if (n.textContent !== st) n.textContent = st; });
+    Array.from(el.querySelectorAll('[data-bagtemp="' + b.id + '"]')).forEach(function (n) { n.textContent = fmt(bagTempOf(b, now)); });
+    Array.from(el.querySelectorAll('[data-bagpct="' + b.id + '"]')).forEach(function (n) { n.textContent = (done && b.mix >= MIX_STEPS) ? '✓' : Math.round(p * 100) + '%'; });
+  });
+}
+
+function renderBag() {
+  var el = $('#bagDrawer');
+  if (!ui.bagOpen) { el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  var s = state, t = s.tank, now = Date.now();
+  var bags = s.inventory.fishBags || [];
+
+  var bagItems = bags.filter(function (b) { return !b.inTank; }).map(function (b) {
+    var def = FISH_TYPES[b.typeId];
+    return '<div class="ditem" draggable="true" data-drag-kind="bag" data-drag-id="' + b.id + '" data-click-place="bag:' + b.id + '">' +
+      '<div class="di-icon">🛍️</div>' +
+      '<div class="di-main"><b>' + b.name + ' · ' + def.name + '</b><small>充水充氧打氧袋 · 拖进鱼缸过温过水（或点击快速放入）</small></div>' +
+      '<div class="di-count">🐟</div></div>';
+  }).join('');
+
+  var decorItems = Object.keys(s.inventory.ownedDecorations || {}).filter(function (k) { return s.inventory.ownedDecorations[k] > 0; }).map(function (defId) {
+    var d = DECOR[defId]; if (!d) return '';
+    var meta = itemMeta({ type: 'decor', def: d });
+    return '<div class="ditem" draggable="true" data-drag-kind="decor" data-drag-id="' + defId + '" data-click-place="decor:' + defId + '">' +
+      '<div class="di-icon">' + meta.icon + '</div>' +
+      '<div class="di-main"><b>' + d.name + '</b><small>' + d.desc + ' · 拖到鱼缸自由摆放（落点即位置）</small></div>' +
+      '<div class="di-count">×' + s.inventory.ownedDecorations[defId] + '</div></div>';
+  }).join('');
+
+  var equipItems = Object.keys(s.inventory.ownedEquipment || {}).filter(function (k) { return s.inventory.ownedEquipment[k] > 0; }).map(function (id) {
+    var def = FILTERS[id] || EQUIPMENT[id]; if (!def) return '';
+    var icon = FILTERS[id] ? '🧹' : (id === 'heater' ? '♨️' : id === 'airPump' ? '🫧' : '🍽️');
+    var extra = FILTERS[id] ? ' · 安装后滤材效率 100%，硝化不变' : '';
+    return '<div class="ditem" draggable="true" data-drag-kind="equip" data-drag-id="' + id + '" data-click-place="equip:' + id + '">' +
+      '<div class="di-icon">' + icon + '</div>' +
+      '<div class="di-main"><b>' + def.name + '</b><small>拖进鱼缸安装（落点即位置）' + extra + '</small></div>' +
+      '<div class="di-count">×' + s.inventory.ownedEquipment[id] + '</div></div>';
+  }).join('');
+
+  var floating = bags.filter(function (b) { return b.inTank; }).map(function (b) {
+    var def = FISH_TYPES[b.typeId];
+    var done = bagThermoDone(b, now), pct = Math.round(bagProgress(b, now) * 100);
+    var status = done ? (b.mix >= MIX_STEPS ? '已过温过水，可以入缸' : '过温完成 · 过水 ' + b.mix + '/' + MIX_STEPS) : '过温中 ' + pct + '%';
+    return '<div class="ditem static" data-select-bag="' + b.id + '" style="cursor:pointer">' +
+      '<div class="di-icon">🛍️</div>' +
+      '<div class="di-main"><b>' + b.name + ' · ' + def.name + '</b><small>袋内 <span data-bagtemp="' + b.id + '">' + fmt(bagTempOf(b, now)) + '</span>℃ / 缸 ' + fmt(t.temperature) + '℃ · <span data-bagstatus="' + b.id + '">' + status + '</span></small></div>' +
+      '<div class="di-count" data-bagpct="' + b.id + '">' + ((done && b.mix >= MIX_STEPS) ? '✓' : pct + '%') + '</div></div>';
+  }).join('');
+
+  var installed = [];
+  installed.push('<div class="ditem static"><div class="di-icon">🧹</div><div class="di-main"><b>过滤器 · ' + FILTERS[t.filter].name + '</b><small>滤材效率 ' + Math.round(t.mediaEfficiency * 100) + '%</small></div></div>');
+  if (t.heater) installed.push('<div class="ditem static"><div class="di-icon">♨️</div><div class="di-main"><b>加热棒（25℃）</b><small>位置 ' + Math.round(t.equipPos && t.equipPos.heater != null ? t.equipPos.heater : 84) + '%</small></div><button class="mini-btn" data-uninstall="heater">卸下</button></div>');
+  if (t.airPump) installed.push('<div class="ditem static"><div class="di-icon">🫧</div><div class="di-main"><b>打氧泵</b><small>位置 ' + Math.round(t.equipPos && t.equipPos.airPump != null ? t.equipPos.airPump : 8) + '%</small></div><button class="mini-btn" data-uninstall="airPump">卸下</button></div>');
+  if (t.autoFeeder) installed.push('<div class="ditem static"><div class="di-icon">🍽️</div><div class="di-main"><b>自动喂食器</b><small>每 3 小时自动喂食</small></div><button class="mini-btn" data-uninstall="autoFeeder">卸下</button></div>');
+  var placed = t.decorations.map(function (d) {
+    var def = DECOR[d.defId];
+    return '<div class="ditem static"><div class="di-icon">' + itemMeta({ type: 'decor', def: def }).icon + '</div><div class="di-main"><b>' + def.name + '</b><small>位置 ' + Math.round(d.x == null ? 50 : d.x) + '%</small></div><button class="mini-btn" data-remove-decor="' + d.uid + '">收回</button></div>';
+  }).join('');
+
+  var medRows = Object.keys(CONSUMABLES).map(function (id) {
+    var def = CONSUMABLES[id];
+    var stock = getStock(s, id);
+    var canUse = stock > 0, hint = '';
+    if (id === 'ich' && !t.fish.some(function (f) { return f.sickSince; })) { canUse = false; hint = '没有生病的鱼'; }
+    if (id === 'bacteria' && t.cycle >= 100) { canUse = false; hint = '硝化已成熟'; }
+    if (id === 'filterMedia' && t.mediaEfficiency >= 1) { canUse = false; hint = '滤材效率已满'; }
+    if (id === 'oxygenTank' && t.oxygen >= o2Cap(t.temperature) - 1) { canUse = false; hint = '溶氧已接近上限'; }
+    if (id === 'plantFertilizer' && now < t.fertilizerUntil) { hint = '生效中'; }
+    if ((id === 'basicFood' || id === 'premiumFood') && !t.fish.some(function (f) { return f.satiety < 85; })) { canUse = false; hint = '所有鱼都吃饱了'; }
+    var useLabel = id === 'premiumFood' ? '喂食' : '使用';
+    return '<div class="ditem static">' +
+      '<div class="di-icon">' + def.icon + '</div>' +
+      '<div class="di-main"><b>' + def.name + '</b><small>' + def.desc + (hint ? ' · ' + hint : '') + '</small></div>' +
+      '<div class="di-count">×' + stock + '</div>' +
+      '<button class="btn small' + (canUse ? ' primary' : '') + '" data-use="' + id + '"' + (canUse ? '' : ' disabled') + '>' + useLabel + '</button>' +
+      '</div>';
+  }).join('');
+
+  el.innerHTML = '<div class="drawer-head"><h3>🎒 背包</h3><span class="drawer-hint">拖到鱼缸放置</span><button class="icon-btn" data-close="bag">✕</button></div>' +
+    '<div class="drawer-body">' +
+      '<div><div class="dsec-title">待放入 · 小鱼（打氧袋）<small>' + bags.filter(function (b) { return !b.inTank; }).length + '</small></div><div class="dlist">' + (bagItems || '<div class="dempty">没有待放入的小鱼。去商店买鱼苗，会装进充水充氧的打氧袋。</div>') + '</div></div>' +
+      '<div><div class="dsec-title">缸内 · 过温过水<small>' + bags.filter(function (b) { return b.inTank; }).length + '</small></div><div class="dlist">' + (floating || '<div class="dempty">把打氧袋拖进鱼缸，先过温（8 秒）、再过水 3 次，才能入缸。</div>') + '</div></div>' +
+      '<div><div class="dsec-title">待放入 · 绿植与造景<small>造景槽 ' + t.decorations.length + '/' + t.decorSlots + '</small></div><div class="dlist">' + (decorItems || '<div class="dempty">没有待摆放的绿植 / 造景</div>') + '</div></div>' +
+      '<div><div class="dsec-title">待放入 · 设备<small>设备槽 ' + usedEquipmentSlots(t) + '/' + t.equipmentSlots + '</small></div><div class="dlist">' + (equipItems || '<div class="dempty">没有待安装的设备</div>') + '</div></div>' +
+      '<div><div class="dsec-title">缸内 · 已安装 / 已摆放</div><div class="dlist">' + installed.join('') + (placed || '') + '</div></div>' +
+      '<div><div class="dsec-title">消耗品与药品<small>点击使用，即时生效</small></div><div class="dlist">' + medRows + '</div></div>' +
+    '</div>';
+
+  Array.from(el.querySelectorAll('[data-use]')).forEach(function (b) {
+    b.onclick = function () {
+      var res = useItem(b.dataset.use);
+      toast(res.msg || (res.ok ? '已使用' : '无法使用'), res.ok ? 'ok' : 'warn');
+      if (res.ok) saveNow();
+      renderAll(); renderBag(); renderShop();
+    };
+  });
+  Array.from(el.querySelectorAll('[data-uninstall]')).forEach(function (b) { b.onclick = function () { uninstallEquipment(b.dataset.uninstall); }; });
+  Array.from(el.querySelectorAll('[data-remove-decor]')).forEach(function (b) { b.onclick = function () { removeDecoration(b.dataset.removeDecor); }; });
+  Array.from(el.querySelectorAll('[data-select-bag]')).forEach(function (d) { d.onclick = function () { ui.selectedBag = d.dataset.selectBag; renderBagPopover(); renderTankBags(); }; });
+  Array.from(el.querySelectorAll('[data-drag-kind]')).forEach(function (node) {
+    node.addEventListener('dragstart', function (e) {
+      dragState = { kind: node.dataset.dragKind, id: node.dataset.dragId };
+      try { e.dataTransfer.setData('text/plain', node.dataset.dragKind + ':' + node.dataset.dragId); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+      node.classList.add('drag-ghost');
+    });
+    node.addEventListener('dragend', function () { node.classList.remove('drag-ghost'); dragState = null; });
+    node.addEventListener('click', function () { quickPlace(node.dataset.clickPlace); });
+  });
+  var cb = el.querySelector('[data-close="bag"]');
+  if (cb) cb.onclick = function () { ui.bagOpen = false; ui.selectedBag = null; renderBag(); renderBagPopover(); };
+}
+
+// =====================================================================
+// 离线报告
+// =====================================================================
+function showReport(res) {
+  if (!res) return;
+  var b = res.before, a = res.after;
+  function delta(x, y, d, unit) {
+    unit = unit || ''; d = (d == null) ? 1 : d;
+    var diff = y - x;
+    var sign = diff > 0.005 ? '+' : '';
+    var cls = diff > 0.05 ? 'up' : diff < -0.05 ? 'down' : '';
+    return fmt(x, d) + unit + ' → ' + fmt(y, d) + unit + ' <em class="' + cls + '">(' + sign + fmt(diff, d) + ')</em>';
+  }
+  var mins = Math.round(res.cappedMs / MIN);
+  var dur = mins >= 60 ? Math.floor(mins / 60) + ' 小时 ' + (mins % 60) + ' 分' : mins + ' 分钟';
+  var fishRows = a.fish.map(function (af) {
+    var bf = null;
+    b.fish.forEach(function (x) { if (x.id === af.id) bf = x; });
+    bf = bf || af;
+    return '<tr><td>' + af.name + '</td><td>' + fmt(bf.satiety, 0) + ' → ' + fmt(af.satiety, 0) + '</td><td>' +
+      fmt(bf.health, 0) + ' → ' + fmt(af.health, 0) + '</td><td>🪙 +' + Math.max(0, af.pendingCoins - bf.pendingCoins) + '</td></tr>';
+  }).join('');
+
+  var events = [];
+  if (res.track.matured.length) events.push('成熟：' + res.track.matured.join('、'));
+  if (res.track.sick.length) events.push('患病：' + res.track.sick.join('、') + '（需要白点净）');
+  if (res.track.deaths.length) events.push('死亡：' + res.track.deaths.map(function (d) { return d.name + '（' + causeText(d.cause) + '）'; }).join('、'));
+  if (res.track.autoFeeds) events.push('自动喂食器喂食 ' + res.track.autoFeeds + ' 粒');
+  if (res.track.full.length) events.push('待收已满 6 期，暂停产币：' + res.track.full.join('、'));
+  if (res.track.starved.length) events.push('因饥饿 / 心情 / 疾病停产：' + res.track.starved.join('、'));
+  if (res.truncated) events.push('离线超过 8 小时，仅结算 8 小时');
+
+  var checks = [
+    ['鱼饱食 ≥ 70', a.fish.every(function (f) { return f.satiety >= 70; })],
+    ['清澈度 ≥ 60', a.clarity >= 60],
+    ['溶氧 ≥ 60', a.oxygen >= 60],
+    ['滤材效率 ≥ 60%', a.mediaEfficiency >= 0.6]
+  ].map(function (c) {
+    return '<span class="chk ' + (c[1] ? 'ok' : 'bad') + '">' + (c[1] ? '✓' : '✗') + ' ' + c[0] + '</span>';
+  }).join('');
+
+  var m = $('#reportModal');
+  var headLine = res.offline
+    ? '你离开了 ' + dur + (res.truncated ? '（超过 8h 上限，只结算 8h）' : '')
+    : '快进了 ' + dur + '（原型演示工具，不触发离线 buff，也不受 8h 上限影响）';
+  var goBlock = res.offline
+    ? '<div class="go-ready">' + (res.goReady
+        ? '<b class="ok">✓ 安心出门生效：饱食消耗与水质自然衰减 ×0.6</b>'
+        : '<b class="warn">本次未触发「安心出门」——离线前需要满足：</b><div class="checks">' + checks + '</div>') + '</div>'
+    : '';
+  m.innerHTML = '<div class="modal report">' +
+    '<div class="modal-head"><h3>' + (res.offline ? '📋 离线报告' : '⏩ 快进报告') + '</h3><button class="icon-btn" id="reportClose">✕</button></div>' +
+    '<p class="muted">' + headLine + '</p>' +
+    goBlock +
+    '<div class="report-grid">' +
+      '<div>温度　' + delta(b.temperature, a.temperature, 1, '℃') + '</div>' +
+      '<div>清澈度　' + delta(b.clarity, a.clarity, 0) + '</div>' +
+      '<div>溶氧　' + delta(b.oxygen, a.oxygen, 0) + '</div>' +
+      '<div>硝化　' + delta(b.cycle, a.cycle, 0) + '</div>' +
+      '<div>滤材效率　' + Math.round(b.mediaEfficiency * 100) + '% → ' + Math.round(a.mediaEfficiency * 100) + '%</div>' +
+      '<div>新增待收鱼币　<b class="gold">+' + res.track.coinsProduced + '</b></div>' +
+    '</div>' +
+    (fishRows
+      ? '<table class="report-table"><thead><tr><th>鱼</th><th>饱食</th><th>健康</th><th>新产币</th></tr></thead><tbody>' + fishRows + '</tbody></table>'
+      : '<p class="muted">缸里没有鱼。</p>') +
+    (events.length ? '<ul class="report-events">' + events.map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul>' : '') +
+    '<div class="modal-actions"><button class="btn primary" id="reportOk">知道了</button></div>' +
+    '</div>';
+  m.classList.remove('hidden');
+  function close() { m.classList.add('hidden'); renderAll(); }
+  $('#reportClose').onclick = close;
+  $('#reportOk').onclick = close;
+  logPush(state, (res.offline ? '离线 ' : '快进 ') + dur + '：新增待收 🪙 ' + res.track.coinsProduced + (res.offline && res.goReady ? '（安心出门）' : ''));
+}
+
+// =====================================================================
+// 存档
+// =====================================================================
+function saveNow() {
+  if (!state) return;
+  state.savedAt = Date.now();
+  lastSaveAt = state.savedAt;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function boot() {
+  var loaded = null;
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (raw) loaded = JSON.parse(raw);
+  } catch (e) { loaded = null; }
+  if (loaded && loaded.tank && loaded.player && loaded.inventory) state = loaded;
+  else state = createSave(Date.now());
+
+  // 兼容旧存档的缺省字段
+  if (!state.inventory.meds) state.inventory.meds = { ich: 0, bacteria: 0, clarifier: 0, stressRelief: 0, oxygenTank: 0, plantFertilizer: 0 };
+  if (state.inventory.filterMedia == null) state.inventory.filterMedia = 0;
+  if (state.tank.fertilizerUntil == null) state.tank.fertilizerUntil = 0;
+  if (state.tank.airPump == null) state.tank.airPump = false;
+  if (!state.inventory.fishBags) state.inventory.fishBags = [];
+  if (!state.tank.equipPos) state.tank.equipPos = { filter: 90, heater: 84, airPump: 8, autoFeeder: 50 };
+  (state.tank.decorations || []).forEach(function (d, i) { if (d.x == null) d.x = 11 + i * (78 / Math.max(1, state.tank.decorSlots)); });
+  (state.inventory.fishBags || []).forEach(function (b) {
+    if (b.temp == null) b.temp = roomTemp(Date.now()) - 2;
+    if (b.temp0 == null) b.temp0 = b.temp;
+    if (b.mix == null) b.mix = 0;
+    if (b.inTank == null) b.inTank = false;
+  });
+
+  var now = Date.now();
+  var elapsed = now - (state.savedAt || now);
+  var res = null;
+  if (elapsed > 5 * MIN) {
+    res = simulate(state, elapsed, now);
+  } else if (elapsed > 0) {
+    simulate(state, elapsed, now);
+  }
+  state.savedAt = now;
+
+  fishSprites.clear(); coinBubbles.clear(); bagEls.clear(); taps.clear(); spawnPositions = {}; dragState = null;
+  $('#fishLayer').innerHTML = '';
+  $('#fishBagLayer').innerHTML = '';
+  $('#fxLayer').innerHTML = '';
+  decorSig = ''; equipSig = '';
+  ui.selectedBag = null;
+
+  initUI();
+  renderAll();
+  requestAnimationFrame(frame);
+  startLoop();
+  saveNow();
+
+  if (res) setTimeout(function () { showReport(res); }, 350);
+}
+
+function startLoop() {
+  setInterval(function () {
+    if (!state) return;
+    var now = Date.now();
+    stepGame(state, 1000, now, {});
+    state.savedAt = now;
+    if (now - lastSaveAt > 10000) saveNow();
+    renderHUD(); renderFishList(); renderLog(); renderParamDetail(); renderTankOverlays(); ensureDecor(); ensureEquip(); renderTankBags(); renderBagPopover(); updateBagLive();
+    if (ui.shopOpen) renderShopHeadOnly();
+  }, 1000);
+  setInterval(spawnAmbientBubble, 900);
+}
+
+function renderShopHeadOnly() {
+  // 只更新商店顶部的金币数，避免重建卡片打断点击
+  var el = document.querySelector('#shopModal .shop-coins b');
+  if (el) el.textContent = state.player.coins;
+}
+
+function renderAll() {
+  if (!state) return;
+  ensureDecor();
+  ensureEquip();
+  renderHUD();
+  renderFishList();
+  renderLog();
+  renderParamDetail();
+  renderTankOverlays();
+  renderTankBags();
+  renderBagPopover();
+  updateBagLive();
+}
+
+// =====================================================================
+// 初始化
+// =====================================================================
+function initUI() {
+  $('#btnShop').onclick = function () {
+    if (TANK_ORDER.indexOf(ui.tankChoice) < 0 || ui.tankChoice === state.tank.size) {
+      var nextIdx = Math.min(TANK_ORDER.length - 1, TANK_ORDER.indexOf(state.tank.size) + 1);
+      ui.tankChoice = TANK_ORDER[nextIdx];
+    }
+    ui.shopOpen = true;
+    renderShop();
+  };
+  $('#btnBag').onclick = function () { ui.bagOpen = !ui.bagOpen; renderBag(); };
+  $('#btnAddCoins').onclick = function () {
+    state.player.coins += 100;
+    logPush(state, '【测试】金币 +100');
+    saveNow();
+    renderAll(); renderShop();
+    toast('测试：金币 +100', 'ok');
+  };
+  $('#btnFast').onclick = function () {
+    var res = fastForward(2 * HOUR);
+    saveNow();
+    renderAll();
+    if (ui.shopOpen) renderShop();
+    if (ui.bagOpen) renderBag();
+    showReport(res);
+  };
+  $('#btnReset').onclick = function () {
+    openConfirm('重置存档', '将清空本地存档并重新开缸，不可恢复。', function () {
+      try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      location.reload();
+    }, '重置');
+  };
+
+  $('#btnFeed').onclick = function () {
+    var r = feedAction(false);
+    toast(r.msg || (r.ok ? '喂食完成' : '无法喂食'), r.ok ? 'ok' : 'warn');
+    if (r.ok) { saveNow(); floatText(50, 20, '🍚', ''); }
+    renderAll();
+  };
+  $('#btnWater').onclick = function () {
+    var r = waterChangeAction();
+    toast(r.msg, r.ok ? 'ok' : 'warn');
+    if (r.ok) { saveNow(); floatText(50, 38, '💧 +40 清澈', 'blue'); }
+    renderAll();
+  };
+  $('#btnClean').onclick = function () {
+    function doClean() {
+      cleanAction();
+      toast('滤材清洗完成：效率 100%，硝化 −10', 'ok');
+      floatText(50, 42, '🧽', '');
+      saveNow(); renderAll();
+    }
+    if (state.tank.cycle < 60) {
+      openConfirm('清洗滤材', '当前硝化成熟度 ' + Math.round(state.tank.cycle) + '，清洗会让硝化 −10，可能导致氨毒。确定清洗吗？<br><br>（也可用「硝化滤材包」25 币，效率回 100% 且硝化不降）', doClean, '仍然清洗');
+    } else doClean();
+  };
+  $('#btnLight').onclick = function () {
+    toggleLightAction();
+    floatText(state.tank.lightOn ? 50 : 50, 30, state.tank.lightOn ? '💡 开灯' : '🌙 关灯', '');
+    saveNow(); renderAll();
+  };
+  $('#btnCollect').onclick = collectAll;
+
+  $$('.pchip').forEach(function (b) {
+    b.onclick = function () {
+      ui.param = ui.param === b.dataset.param ? null : b.dataset.param;
+      renderHUD(); renderParamDetail();
+    };
+  });
+
+  $$('.modal-overlay').forEach(function (ov) {
+    ov.addEventListener('click', function (e) {
+      if (e.target !== ov) return;
+      if (ov.id === 'shopModal') { ui.shopOpen = false; renderShop(); }
+      else if (ov.id === 'confirmModal') ov.classList.add('hidden');
+      else if (ov.id === 'reportModal') ov.classList.add('hidden');
+    });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    ui.shopOpen = false; renderShop();
+    ui.bagOpen = false; renderBag();
+    $('#confirmModal').classList.add('hidden');
+    $('#reportModal').classList.add('hidden');
+  });
+
+  // 鱼缸拖放：从背包拖入，落点即位置
+  var tankEl = $('#tank');
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    tankEl.addEventListener(ev, function (e) {
+      if (!dragState) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+      tankEl.classList.add('drop-active');
+    });
+  });
+  tankEl.addEventListener('dragleave', function (e) {
+    if (e.target === tankEl) tankEl.classList.remove('drop-active');
+  });
+  tankEl.addEventListener('drop', function (e) {
+    e.preventDefault();
+    tankEl.classList.remove('drop-active');
+    var payload = dragState;
+    dragState = null;
+    if (!payload) {
+      try {
+        var raw = e.dataTransfer.getData('text/plain') || '';
+        var p = raw.split(':');
+        if (p[0] && p[1]) payload = { kind: p[0], id: p[1] };
+      } catch (err) { payload = null; }
+    }
+    if (!payload) return;
+    var rect = tankEl.getBoundingClientRect();
+    var x = clamp((e.clientX - rect.left) / rect.width * 100, 0, 100);
+    var y = clamp((e.clientY - rect.top) / rect.height * 100, 0, 100);
+    handleTankDrop(payload.kind, payload.id, x, y);
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!state) return;
+    if (document.hidden) saveNow();
+    else {
+      var now = Date.now();
+      var elapsed = now - state.savedAt;
+      if (elapsed > 0) {
+        var res = simulate(state, elapsed, now);
+        saveNow(); renderAll();
+        if (res.offline) showReport(res);
+      }
+    }
+  });
+  window.addEventListener('pagehide', function () { saveNow(); });
+}
+
+// 调试 / 自动化测试句柄（仅原型使用）
+window.__CF__ = {
+  get state() { return state; },
+  simulate: simulate, fastForward: fastForward, canBuy: canBuy, buy: buy, useItem: useItem,
+  feedAction: feedAction, waterChangeAction: waterChangeAction,
+  cleanAction: cleanAction, collectAction: collectAction, saveNow: saveNow,
+  placeFishBag: placeFishBag, mixBagWater: mixBagWater, releaseBag: releaseBag, takeBagBack: takeBagBack,
+  placeDecorFromBag: placeDecorFromBag, installEquipmentFromBag: installEquipmentFromBag,
+  handleTankDrop: handleTankDrop, renderBag: renderBag, renderShop: renderShop, renderAll: renderAll
+};
+
+boot();
+
+})();
+</script>
+</body>
+</html>
