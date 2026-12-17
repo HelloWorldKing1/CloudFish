@@ -15,7 +15,8 @@
 1. `docs/design.md` — 游戏设计（玩法、数值、范围、验收）
 2. `docs/data-interface.md` — 类型、引擎接口、商店/道具规则、存档格式、错误码
 3. `docs/architecture.md` — 分层、目录、渲染、存档、测试策略
-4. `prototype/index.html` — 手感与界面参考（只作参考）
+4. `docs/art-style.md` — 美术风格：tokens、组件视觉、动效时长、资产规格（实现 UI 前必读）
+5. `prototype/index.html` — 手感与界面参考（只作参考）
 
 发现文档与实现冲突时：**以设计文档为准**；若设计文档本身有误或需要变更，先改文档并说明理由，再改代码。
 
@@ -128,7 +129,7 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 - 错误返回统一 `ActionResult`（见 `data-interface.md` 4.3），不抛异常做业务流。
 - 日志：只用 `game` 的 `appendLog(save, kind, text, data?)`，长度裁剪到 100 条。
 - React：函数组件 + hooks；store 用 selector 订阅最小切片；rAF 不触发 setState。
-- 样式：Tailwind 为主；复杂动画用 CSS class + `data-state` 属性。
+- 样式：Tailwind 为主；复杂动画用 CSS class + `data-state` 属性；颜色 / 圆角 / 动效时长取自 `docs/art-style.md` 的 tokens（CSS variables），不在组件里写死未登记的 hex。
 - 注释：解释“为什么”（水族机制、设计取舍），不复述代码。
 - 文件命名：组件 PascalCase；引擎/工具 camelCase。
 
