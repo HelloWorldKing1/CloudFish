@@ -56,7 +56,7 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 
 ### 5.1 时间与结算
 
-- 离线结算时长 `min(now − savedAt, 8h)`；超过 8h 截断并在报告注明。
+- 离线结算时长 `min(now − savedAt, 8h)`；超过 8h 部分**冻结**（不产币、不衰减，报告注明）；超过 8h 的历史产币期直接跳过（不补发），待收不受影响。
 - `now < savedAt` → 时间回拨：不结算，校正 `savedAt = now`，返回 `rollback: true`。
 - 离线判定阈值：`elapsed > 5 分钟`；≤ 5 分钟静默结算。
 - 所有速率按「每小时」定义，`× dtMs / 3_600_000`；离线固定 1 分钟步长。
@@ -67,12 +67,12 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 
 - `溶氧上限 = 100 − max(0, T − 26) × 4`。
 - 清澈：自然 −6/h，硝化不足 −(1−cycle/100)×4/h，过滤 +(5/7/10)×eff/h；鱼食 −2/粒（高级 −1）；换水 +40。
-- 绿植：开灯 水蕴草 +4 / 莫斯 +2 / 水榕 +3（液肥期间 ×1.5）；关灯 −2 / −1 / −1.5。
+- 绿植：开灯 水蕴草 +4 / 莫斯 +2 / 水榕 +3（液肥只加成开灯产氧 ×1.5，关灯耗氧不变）；关灯 −2 / −1 / −1.5。
 - 鱼耗氧：开灯 −3/条，关灯睡觉 −2.2/条，T > 28 额外 −1.5/条。
-- 清洗滤材：免费，eff → 100%，cycle −10；cycle < 60 需 UI 警告。
+- 清洗滤材：免费，eff → 100%，cycle −10；cycle < 60 需 UI 警告；滤材效率**下限 10%**（不会到 0）。
 - 硝化菌液 +30；硝化滤材包 25 币：eff → 100%，cycle 不变（P1 液肥见设计）。
 - 换水：清澈 +40、溶氧 +5、温度向“室温 − 2℃”移动最多 2℃（有加热棒 1℃）；清澈 ≥ 95 禁用。
-- 温度：无加热棒向室温 0.6℃/h；加热棒 2℃/h 向目标（22~28，默认 25），只加热不制冷。
+- 温度：无加热棒向室温 0.6℃/h；加热棒 2℃/h 向目标（22~28，默认 25，可调，`setHeaterTarget`），只加热不制冷；缸温 clamp 4~40℃。
 
 ### 5.3 鱼
 
@@ -80,8 +80,9 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 - 喂食：每鱼 1 粒；普通 +30 饱食 / +5 成长 / 清澈 −2 / 溶氧 −2；高级 +40 / +9 / mood +8 / 清澈 −1 / 溶氧 −1。
 - 成长：喂食加成 + 舒适成长（温度舒适、O2 ≥ 60、清澈 ≥ 50、health ≥ 70、satiety ≥ 30）0.5/h；100 成熟（不存 `mature` 字段，用 selector）。
 - mood 目标公式（GDD 3.3.1）：基础 10 + 温度 25 + 溶氧 20×min(O2,60)/60 + 清澈 15×min(C,60)/60 + 硝化 10×min(cycle,80)/80 + 造景 min(15,Σ) + 开灯 5 + 社交修正；每小时最多变 30 点。
-- 产币：成熟且 satiety ≥ 20、mood ≥ 20、未病、health > 0；每 2h 一期 `round(produce × (0.6 + mood/100×0.6))`；停产时 `nextProduceAt` 照常推进；待收上限 6 期。
-- health < 35 每小时 8% 患病（白点病，停产，health −3/h）；白点净治愈并 `health = max(health, 50)`。
+- 产币：入缸时 `nextProduceAt = now + 2h`；未成熟期间 `nextProduceAt` 保持 `now + 2h`（成熟后约 2h 首期）；成熟、satiety ≥ 20、mood ≥ 20、未病、health > 0 时每 2h 一期 `round(produce × (0.6 + mood/100×0.6))`（取当时 mood）；停产时 `nextProduceAt` 照常推进；待收上限 6 期。
+- health < 35 每条独立每小时 8% 患病（白点病，停产，health −3/h；不自愈不传染）；白点净治愈并 `health = max(health, 50)`。
+- 图鉴 `firstObtainedAt` 在**入缸时**写入（不是购买时）。
 - 休闲模式：health 保底 1，离线期间保底 10，不死；硬核模式 health ≤ 0 死亡 → memorial。
 
 ### 5.4 商店、背包与放入
@@ -95,19 +96,22 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 - 买前一律 `canBuy`；UI 标签优先级：已拥有 / 背包中已有 → 未解锁 → 缸满（含背包鱼袋）→ 余额不足 → 可购买。
 - 道具：白点净只对病鱼；氧气瓶封顶到当前温度上限；净水剂不改温度；菌液 cycle 满不可用；滤材包 cycle 不降。
 - 拖拽 / 点击放入统一走 `placeFishBag / placeDecorFromBag / installEquipmentFromBag`；卸下与收回走 `uninstallEquipment / removeDecoration`，全部回背包。
+- 过滤器替换：新过滤器效率 100%、cycle 不变；旧过滤器回背包（`internal` 被替换后不回收）。
+- 二次确认仅 4 种：换缸、未完成过温过水强行入缸、斗鱼混养（入缸时）、cycle < 60 清洗滤材。
 
 ### 5.5 打氧袋过温过水
 
-- 买到的鱼在打氧袋里：`{ inTank:false, temp: roomTemp(now)-2, temp0, floatSince:0, mix:0 }`。
+- 买到的鱼在打氧袋里：`{ inTank:false, temp: roomTemp(now)-2, temp0, floatSince:0, mix:0, lastMixAt:0 }`。
 - 放入鱼缸（`placeFishBag(bagId, x, y)`）：`inTank=true`，浮在顶部区域（x 12..88，y 8..34），`floatSince = now`。
 - 过温进度：`progress = clamp((now - floatSince) / THERMO_MS, 0, 1)`；袋温 = `temp0 + (缸温 - temp0) * progress`；正式版 `THERMO_MS = 10 分钟`（可离线计时），**原型加速为 8 秒**。
-- 过水：过温完成后才能 `mixBagWater`，共 3 次（每次兑入 1/4 缸水）；原型点击即完成。
+- 过水：过温完成后才能 `mixBagWater`，共 3 次（每次兑入 1/4 缸水）；正式版每次需间隔 2 分钟（记录 `lastMixAt`，错误码 `mix_cooldown`）；原型点击即完成（不实现间隔）。
 - 入缸（`releaseBag(bagId, { confirmed })`）：
   - 鱼缸未满（`fish.length < capacity`）、袋必须在缸内；
   - 未确认且（未完成过温过水 或 斗鱼混养风险）→ `needs_confirm`；
   - 完整过温过水：mood +5；未过温：health −20、mood −15、25% 白点病；未过水：health −10、mood −10（叠加）；
-  - 初始 growth 0、satiety 70、mood 60（±修正）、health 100（−惩罚）、nextProduceAt = now + 2h；入缸位置 = 袋子的 x/y。
-- 鱼袋不占鱼缸容量、不产币、不受缸内参数影响；可 `takeBagBack` 取回背包并重置进度。
+  - 初始 growth 0、satiety 70、mood 60（±修正）、health 100（−惩罚）、nextProduceAt = now + 2h；入缸位置 = 袋子的 x/y；**codex 在此时记录 firstObtainedAt**。
+- 鱼袋不占鱼缸容量、不产币、不受缸内参数影响、不参与「安心出门」判定；可 `takeBagBack` 取回背包并重置进度。
+- 离线期间完成过温的鱼袋记入 `report.bagsThermoReady`（仍需玩家手动过水 / 入缸）。
 
 ### 5.6 解锁与初始
 
@@ -120,7 +124,7 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 
 - TypeScript `strict: true`；不用 `any`（确实需要时用 `unknown` + 类型收窄）。
 - 数值计算使用 `number`；货币落库前 `Math.round`；展示时按需 `toFixed(1)`。
-- 函数命名：引擎规则 `feed / waterChange / cleanFilter / collectCoins / useItem / advance / canBuy / buy / placeFishBag / mixBagWater / releaseBag / takeBagBack / placeDecorFromBag / installEquipmentFromBag / uninstallEquipment / removeDecoration`；选择器 `isMature / moodTarget / calcRates / checkGoReady / bagReleasePlan`。
+- 函数命名：引擎规则 `feed / waterChange / cleanFilter / collectCoins / useItem / setHeaterTarget / advance / canBuy / buy / placeFishBag / mixBagWater / releaseBag / takeBagBack / placeDecorFromBag / installEquipmentFromBag / uninstallEquipment / removeDecoration`；选择器 `isMature / moodTarget / calcRates / checkGoReady / bagReleasePlan`。
 - 错误返回统一 `ActionResult`（见 `data-interface.md` 4.3），不抛异常做业务流。
 - 日志：只用 `game` 的 `appendLog(save, kind, text, data?)`，长度裁剪到 100 条。
 - React：函数组件 + hooks；store 用 selector 订阅最小切片；rAF 不触发 setState。
@@ -171,7 +175,7 @@ prototype/       设计原型，只读参考（可更新以保持同步，但不
 ## 8. 测试要求
 
 - 引擎：`src/game/` 覆盖率 ≥ 90%；每个速率至少一个 1 小时对拍用例；clamp 边界；无 NaN。
-- 必测清单：8h 截断、时间回拨、休闲不死、硬核死亡、安心出门 buff、确定性（同 seed 同结果）、`canBuy` 全失败分支、换缸保留、购买入背包（鱼入袋）、落点坐标保留、槽满不丢物品、打氧袋过温进度 / 过水次数 / 未完成入缸惩罚、每个道具的成功/失败用例、存档迁移、损坏回退。
+- 必测清单：8h 截断（含超过 8h 产币期不补发）、时间回拨、休闲不死、硬核死亡、安心出门 buff、确定性（同 seed 同结果）、滤材效率下限 10%、产币时刻表（未成熟不产 / 成熟后 2h 首期 / 待收 6 期）、`canBuy` 全失败分支、换缸保留、购买入背包（鱼入袋）、落点坐标保留、槽满不丢物品、打氧袋过温进度 / 过水次数与间隔 / 未完成入缸惩罚 / codex 入缸记录、每个道具的成功/失败用例、加热棒目标 22~28、签到与评分公式、存档迁移、损坏回退。
 - E2E 关键路径：
   `用菌液 → 开灯 → 喂食 → 换水 → 清洗警告 → 商店买斑马鱼（打氧袋入背包）→ 背包拖进鱼缸 → 过温 → 过水 ×3 → 入缸 → 快进 2h → 收币 → 买过滤器与加热棒拖入安装（落点坐标）→ 买绿植拖到指定位置 → 买中缸换缸 → 应急氧气瓶救浮头 → 离线模拟 → 离线报告`。
 - 提交前必须：`npm run test` 通过、`npm run build` 通过（若已初始化）；没有跳过或只写 `.skip` 的测试。

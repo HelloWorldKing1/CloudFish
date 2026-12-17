@@ -6,13 +6,15 @@
 
 当前进度：**设计定稿 + 可交互 HTML 原型**（正式工程待启动）。
 
+仓库：<https://github.com/HelloWorldKing1/CloudFish>
+
 ---
 
 ## 文档导航
 
 | 文档 | 内容 |
 |---|---|
-| [`docs/design.md`](docs/design.md) | 正式游戏设计文档（GDD v3.0）：玩法、系统、数值、UI、范围、验收 |
+| [`docs/design.md`](docs/design.md) | 正式游戏设计文档（GDD v3.1）：玩法、系统、数值、UI、范围、验收 |
 | [`docs/architecture.md`](docs/architecture.md) | 技术架构：分层、目录、引擎、状态、渲染、存档、测试、部署 |
 | [`docs/data-interface.md`](docs/data-interface.md) | 数据接口：TypeScript 领域模型、配置、引擎 API、商店规则、道具、存档格式、云存档 API |
 | [`docs/assets.md`](docs/assets.md) | 美术与音频资源方案：CC0 / OFL 素材来源、字体、音效、授权速查与 CREDITS 模板 |
@@ -42,6 +44,12 @@ python3 -m http.server 8080
 - 浏览器控制台提供 `window.__CF__` 调试句柄（`state` / `simulate` / `fastForward` / `canBuy` / `buy` / `useItem` / `placeFishBag` / `releaseBag` / `placeDecorFromBag` / `installEquipmentFromBag` 等），方便验证规则。
 
 原型范围外的部分（正式 P0/P1）：每日任务、每日评分与事件、成就、图鉴 / 纪念册界面、硬核模式入口、WebAudio 音效、撒食追食与敲缸彩蛋（点击鱼 3 次有彩蛋，但无音效）。
+
+原型相对正式设计的简化（数值与规则仍以文档为准）：
+
+- 过温缩短为 8 秒（正式 10 分钟）、过水点击即完成（正式每次间隔 2 分钟）。
+- 加热棒目标温度固定 25℃（正式版 22~28℃ 可调）。
+- 每日任务 / 评分 / 每日事件 / 图鉴 / 纪念册 / 成就面板未实现。
 
 > 原型为设计演示，数值与规则以 `docs/design.md` 和 `docs/data-interface.md` 为准。
 

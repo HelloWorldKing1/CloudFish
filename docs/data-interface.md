@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v1.0 |
-| 对应设计 | [`design.md`](./design.md) v3.0 · [`architecture.md`](./architecture.md) v1.0 |
+| 文档版本 | v1.1 |
+| 对应设计 | [`design.md`](./design.md) v3.1 · [`architecture.md`](./architecture.md) v1.1 |
 | 适用范围 | 引擎纯函数接口、Zustand actions、配置数据、存档格式、P2 云存档 API |
 
 ---
@@ -91,6 +91,7 @@ export interface FishBag {
   temp0: number                   // 刚放入时的袋内温度
   floatSince: number              // 放入鱼缸的时间戳；0 = 未放入
   mix: number                     // 过水次数 0..3
+  lastMixAt: number               // 上一次过水时间戳；0 = 从未过水（用于 2 分钟间隔校验）
 }
 
 export interface Fish {
@@ -165,6 +166,7 @@ export interface LogEntry {
 export type LogKind =
   | 'system' | 'feed' | 'water' | 'clean' | 'light' | 'collect'
   | 'mature' | 'sick' | 'cured' | 'death' | 'offline' | 'purchase' | 'task'
+  | 'bag' | 'place'          // 鱼袋（放入 / 过水 / 入缸）与造景设备摆放
 
 export interface DailyTaskState {
   date: string                    // YYYY-MM-DD（本地日界）
@@ -327,6 +329,7 @@ export const BALANCE = {
   TEMP: { drift: 0.6, heaterRate: 2, heaterHysteresis: 0.5, heaterTargetMin: 22, heaterTargetMax: 28, heaterDefault: 25 },
   WATER_CHANGE: { clarity: 40, oxygen: 5, tempMove: 2, tempMoveWithHeater: 1, newWaterOffset: -2 },
   O2_CAP: { tempKnee: 26, dropPerDegree: 4 },
+  FILTER: { efficiencyFloor: 0.1 },        // 滤材效率下限 10%
 
   CLARITY: { natural: -6, bioMax: -4, clarityMinForHealth: 15, healthPenalty: -1.5 },
   CYCLE: { start: 40, bacteriaItem: 30, lowThreshold: 50, healthPenalty: -1.5 },
@@ -404,6 +407,7 @@ export interface AdvanceReport {
   fullFish: string[]              // 待收满 6 期的鱼名
   sickFish: string[]              // 本次新患病的鱼名
   deaths: { name: string; cause: DeathCause }[]
+  bagsThermoReady: string[]       // 离线期间完成过温的鱼袋（名字），等待玩家过水 / 入缸
   events: string[]                // 其他摘要（自动喂食等）
 }
 
@@ -425,6 +429,9 @@ export function advance(save: SaveData, now: number, opts?: AdvanceOptions): Adv
 - `now < save.savedAt` → `rollback = true`，`simulatedMs = 0`，返回的 save 中 `savedAt = now`。
 - 步长整除处理：`simulatedMs` 不能被 `stepMs` 整除时，最后一步用余数。
 - `offline = elapsedMs > OFFLINE_THRESHOLD_MS`。
+- 超过 8h 的部分不模拟（不产币也不衰减）：模拟开始前，将 `growth >= 100` 的鱼 `nextProduceAt <= now - simulatedMs` 的旧周期直接向后对齐（不补发）；已累积的 pendingCoins 不受影响。
+- 鱼袋：`floatSince` 为绝对时间，不参与 tick；`advance` 仅将离线期间完成过温（`now - floatSince >= thermoMinutes` 且尚未过温完成）的鱼袋名记入 `report.bagsThermoReady`。
+- 安心出门判定取开始结算前的快照（鱼袋不计入）；返回的是新 `SaveData`（不可变更新或通过 working copy 后替换）。
 - 休闲模式：`health ≥ 1`；离线期间 `health ≥ 10`。硬核模式：`health ≤ 0` → 死亡并移除鱼、写入 memorial。
 - `goReady` 依据**开始结算时**的状态判断（`checkGoReady`），并在整个模拟期间生效。
 
@@ -480,6 +487,9 @@ export function collectCoins(save: SaveData, fishId?: string): ActionResult
 
 export function useItem(save: SaveData, item: ConsumableId, now: number): ActionResult
 // 见第 5 节道具表；不满足条件返回对应 ErrorCode
+
+export function setHeaterTarget(save: SaveData, targetTemp: number): ActionResult
+// 需已安装加热棒；targetTemp clamp 到 22~28（步进 1℃，非整数取整）；未安装返回 'no_target'
 ```
 
 ### 4.4 商店、背包与放入规则（`game/rules/shop.ts` / `game/rules/bag.ts`）
@@ -515,7 +525,9 @@ export function placeFishBag(save: SaveData, bagId: string, x: number, y: number
 // 鱼袋进入缸内漂浮：inTank = true, x/y = 落点（y 限制在顶部区域），floatSince = now, mix = 0, temp0 = temp
 
 export function mixBagWater(save: SaveData, bagId: string, now: number): ActionResult
-// 需 inTank 且过温完成（now - floatSince >= thermoMinutes）且 mix < 3；mix++
+// 校验：bag.inTank（否则 not_in_tank）→ 过温完成 now - floatSince >= thermoMinutes（否则 thermo_pending）
+//      → mix < 3（否则 mix_full）→ lastMixAt === 0 || now - lastMixAt >= mixIntervalMinutes（否则 mix_cooldown）
+// 成功：mix++、lastMixAt = now
 
 export interface FishReleasePlan {
   thermo: boolean
@@ -531,7 +543,8 @@ export function releaseBag(save: SaveData, bagId: string, opts: { confirmed?: bo
 // 需 inTank；鱼缸未满（fish.length < capacity）；
 // 未 confirmed 且（未完成过温过水 或 斗鱼混养风险）→ { ok: false, code: 'needs_confirm', needConfirm }
 // 鱼入缸：growth 0, satiety 70, mood 60 - moodPenalty (+5 if ready), health 100 - healthPenalty,
-// 按 sickChance 判定白点病，nextProduceAt = now + 2h；位置 = 袋子的 x/y
+// 按 sickChance 判定白点病，nextProduceAt = now + 2h；位置 = 袋子的 x/y；
+// 更新 codex（首次获得时间以入缸时间为准）与日志
 
 export function takeBagBack(save: SaveData, bagId: string, now: number): ActionResult
 // 浮袋取回背包：inTank = false, mix = 0, floatSince = 0, temp = temp0 = 室温 − 2
@@ -624,6 +637,24 @@ export function migrate(raw: unknown): SaveData
 - 每个版本迁移函数必须幂等、可单测，fixture 放 `tests/fixtures/save_v1.json`。
 - 结构变更必须 `version + 1`；只加可选字段不强制升版本，但推荐升。
 
+### 6.5 存档校验规则（加载时）
+
+轻量结构校验（不引入重依赖；P2 可用 zod）。校验失败视为损坏，走 backup 回退；单项越界能 clamp 的优先 clamp：
+
+| 字段 | 规则 |
+|---|---|
+| `version` | 必须为已支持版本（当前 2） |
+| `seed` / `savedAt` | 有限数字；`savedAt > 0` |
+| `player.coins` | 非负整数（异常时 clamp 到 0） |
+| `tank.size` | `'small' \| 'medium' \| 'large'` 之一；容量 / 槽位从 TANKS 配置重算，不信任存档值 |
+| `tank.temperature` | 4..40（越界 clamp）；`clarity / oxygen / cycle` 0..100；`oxygen ≤ o2Cap(temperature)`（超出 clamp） |
+| `tank.filter` | `defId` 合法且 `mediaEfficiency` 0.1..1 |
+| `tank.equipPos` | 各项 0..100，缺省用默认值（filter 90 / heater 84 / airPump 8 / autoFeeder 50） |
+| `tank.decorations[].x` | 0..100（缺省 50）；数量 ≤ `decorSlots`（超出部分退回 `ownedDecorations`） |
+| `fish[]` | `typeId` 合法；growth / satiety / mood / health 0..100；`pendingBatches` 0..6；`nextProduceAt` 为有限数字 |
+| `inventory.fishBags[]` | `typeId` 合法；`mix` 0..3；`temp` / `temp0` / `lastMixAt` 为有限数字；`inTank` 为布尔；缺省 `lastMixAt = 0` |
+| 其它集合 | 缺省补空对象 / 数组（向后兼容），保证老存档可加载 |
+
 ### 6.4 存档示例（节选）
 
 ```json
@@ -686,6 +717,10 @@ export type ErrorCode =
   | 'no_target'                // 道具没有可使用对象（如白点净对无病鱼）
   | 'no_effect'                // 道具已无效果（如氧气瓶满氧、菌液 cycle 满）
   | 'needs_confirm'            // 需要用户二次确认
+  | 'not_in_tank'              // 鱼袋不在鱼缸里
+  | 'thermo_pending'           // 过温未完成，不能过水 / 入缸
+  | 'mix_full'                 // 已经过水 3 次
+  | 'mix_cooldown'             // 两次过水间隔不足（2 分钟）
   | 'out_of_stock'             // 库存为 0
   | 'unknown_item'             // 未知商品 ID
   | 'save_corrupt'             // 存档损坏（加载时）
@@ -829,3 +864,4 @@ interface SettleOfflineResponse {
 | 版本 | 变更 |
 |---|---|
 | v1.0 | 初始接口契约：领域模型 v2、引擎 `advance`、商店 `canBuy/buy/useItem`、道具表、错误码、云存档 API 预留 |
+| v1.1 | 评审修订：同步背包 / 打氧袋 / 自由摆放 / 鱼缸尺寸；`FishBag.lastMixAt`；`AdvanceReport.bagsThermoReady`；`setHeaterTarget`；过温过水错误码；存档校验规则；滤材效率下限 |

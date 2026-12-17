@@ -2,8 +2,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 文档版本 | v1.0 |
-| 对应设计 | [`design.md`](./design.md) v3.0 |
+| 文档版本 | v1.1 |
+| 对应设计 | [`design.md`](./design.md) v3.1 |
 | 接口定义 | [`data-interface.md`](./data-interface.md) |
 
 ---
@@ -46,7 +46,7 @@
 │  规则层 (纯函数, 无 React/无 DOM/无随机副作用)               │
 │  game/advance.ts       —— 时间推进与离线结算                  │
 │  game/rules/*          —— temp / clarity / oxygen / fish /    │
-│                          economy / shop / tasks / rating      │
+│                          economy / shop / bag / tasks / rating│
 │  game/selectors.ts     —— isMature / moodTarget / calcRates   │
 │  game/rng.ts           —— 确定性随机                          │
 ├─────────────────────────────────────────────────────────────┤
@@ -80,8 +80,9 @@ cloud-fish/
 │  │     ├─ clarity.ts         # 清澈度速率与滤材
 │  │     ├─ oxygen.ts          # 溶氧速率与上限
 │  │     ├─ fish.ts            # 鱼状态步进、疾病、死亡、产币
-│  │     ├─ economy.ts         # 喂食、换水、清洗、收币、用道具
-│  │     ├─ shop.ts            # canBuy / buy / 槽位替换 / 换缸
+│  │     ├─ economy.ts         # 喂食、换水、清洗、收币、用道具、加热棒目标
+│  │     ├─ shop.ts            # canBuy / buy（购买入背包）/ 换缸
+│  │     ├─ bag.ts             # 背包装备 / 造景 / 打氧袋过温过水 / 入缸
 │  │     ├─ tasks.ts           # 每日任务进度
 │  │     └─ rating.ts          # 每日评分（P1）
 │  ├─ data/
@@ -94,7 +95,7 @@ cloud-fish/
 │  │  ├─ tasks.ts / achievements.ts / events.ts
 │  ├─ store/
 │  │  ├─ saveStore.ts          # 保存态 + actions（调用 game/）
-│  │  ├─ uiStore.ts            # 面板、toast、选中参数
+│  │  ├─ uiStore.ts            # 面板、toast、选中参数、选中的鱼袋、拖拽中物品
 │  │  └─ loop.ts               # 1s tick 调度、visibility 处理
 │  ├─ lib/
 │  │  ├─ storage.ts            # localStorage 读写 + 备份
@@ -106,7 +107,8 @@ cloud-fish/
 │  │  ├─ tank/                 # TankView、WaterBoard、玻璃/水面/灯光/浑浊
 │  │  ├─ fish/                 # FishSprite、swarm.ts、状态气泡
 │  │  ├─ actions/              # 操作栏、道具使用
-│  │  ├─ shop/                 # ShopPanel、ShopTabs、ShopItemCard、ReplaceSlotDialog
+│  │  ├─ shop/                 # ShopPanel、ShopTabs、ShopItemCard、TankPicker
+│  │  ├─ bag/                  # BagDrawer、FishBagSprite、BagPopover、dnd.ts
 │  │  ├─ tasks/                # 每日任务、评分、成就
 │  │  ├─ codex/                # 图鉴
 │  │  └─ report/               # 离线报告、日志、纪念册
@@ -169,6 +171,12 @@ step(save, dt, now, opts):
   10. 事件写入 log（只记重要事件，不记每次产币）
 ```
 
+补充约定：
+
+- **鱼袋不进 tick**：过温进度用绝对时间计算（`(now - floatSince) / thermoMinutes`），过水 / 入缸由用户动作触发；离线期间只需在报告中列出离线完成过温的鱼袋。
+- **超过 8h 部分不模拟**：调用 `advance` 时，模拟开始前将已成熟鱼的过旧 `nextProduceAt`（`<= now - simulatedMs`）向后对齐，不补发、不衰减；待收不受影响。
+- 设备摆放位置 `equipPos` / 造景 `x` 只存坐标，不参与数值结算。
+
 ### 4.3 确定性随机
 
 - 使用 mulberry32：`rng(seed, key)`，`key` 为整数（如 `floor(now / 1000) ^ hash(fishId) ^ salt`）。
@@ -197,11 +205,11 @@ step(save, dt, now, opts):
 | store | 内容 | 持久化 |
 |---|---|---|
 | `saveStore` | `SaveData`（玩家、鱼缸、鱼、库存、任务、日志…） | 是（经 `lib/save.ts`，不是 zustand/persist 自动写到 localStorage 每次变更） |
-| `uiStore` | 当前面板（shop / bag / report / codex）、商店 Tab、选中的水质参数、toast、连击计数 | 否 |
+| `uiStore` | 当前面板（shop / bag / report / codex）、商店 Tab、选中的水质参数、toast、连击计数、选中的鱼袋（`selectedBagId`）、拖拽中的背包物品（`dragPayload`） | 否 |
 
-- 所有修改走 action：`feed()`、`waterChange()`、`cleanFilter()`、`toggleLight()`、`collectCoins(fishId?)`、`buy(itemId)`、`useItem(id)`、`tick()`。
+- 所有修改走 action：`feed()`、`waterChange()`、`cleanFilter()`、`toggleLight()`、`collectCoins(fishId?)`、`setHeaterTarget(temp)`、`buy(itemId)`、`useItem(id)`、`placeFishBag(bagId,x,y)`、`mixBagWater(bagId)`、`releaseBag(bagId, confirmed)`、`takeBagBack(bagId)`、`placeDecorFromBag(defId,x)`、`installEquipmentFromBag(id,x)`、`uninstallEquipment(id)`、`removeDecoration(uid)`、`tick()`。
 - action 内部：调用 `game/rules/*` 纯函数 → 写回 store → 调用 `markDirty()`（触发写盘节流）。
-- 关键操作（喂食、换水、购买、收币、用道具）立即 `save()`；tick 仅每 10s 落盘一次。
+- 关键操作（喂食、换水、购买、收币、用道具、放入 / 入缸 / 安装 / 卸下）立即 `save()`；tick 仅每 10s 落盘一次。
 
 ### 5.2 不可变与克隆
 
@@ -243,8 +251,10 @@ step(save, dt, now, opts):
 ### 7.1 分层
 
 - **静态层**：玻璃框、底砂、背景、灯光（CSS）。
-- **造景层**：按 `tank.decorations` 渲染 SVG（绿植 / 石头 / 沉木）。
-- **鱼层**：每条鱼一个 `FishSprite`（DOM + SVG）；位置由 `swarm.ts` 在 rAF 中直接写 `style.left/top/transform`，**不进 React state**。
+- **造景层**：按 `tank.decorations` 渲染 SVG（绿植 / 石头 / 沉木），位置由 `x` 百分比决定。
+- **设备层**：过滤器 / 加热棒 / 打氧泵 / 自动喂食器，位置由 `equipPos[id]` 决定（顶部或底部对齐）。
+- **鱼层**：每条鱼一个 `FishSprite`（DOM + SVG）；位置由 `swarm.ts` 在 rAF 中直接写 `style.left/top/transform`，**不进 React state**；分鱼种 CSS 摆尾 / 鳍动画。
+- **鱼袋层**：缸内过温中的打氧袋（塑料袋 + 袋内鱼 + 过温进度标签），点击打开 `BagPopover`。
 - **特效层**：金币气泡、食物颗粒、飘字、气泡；事件触发，元素自行清理。
 - **遮罩层**：浑浊遮罩（透明度由 clarity 映射）、夜间遮罩（lightOn）、灯光光束。
 
@@ -262,6 +272,13 @@ step(save, dt, now, opts):
 - 5 条鱼 + 少量粒子：60fps；rAF 内不做布局读取（缓存鱼缸尺寸，resize 时更新）。
 - React 每秒最多一次低频重渲染（HUD、鱼卡片、水质）。
 - 不使用 `backdrop-filter` 于大面积区域（低端设备性能）。
+
+### 7.4 拖放交互（背包 → 鱼缸）
+
+- 桌面端：HTML5 Drag & Drop。背包卡片 `draggable`，`dragstart` 写入 `dragPayload { kind: 'bag' | 'decor' | 'equip', id }`（同时写 `dataTransfer.text/plain` 作为回退），鱼缸 `dragover` 高亮、`drop` 时根据 `getBoundingClientRect()` 计算落点百分比 `(x, y)`，调用对应的 `place* / install*` action。
+- 移动端 / 键盘：点击卡片走「点击快速放入」等价路径（默认 x = 50）；放入后可在背包抽屉的「已安装 / 已摆放」里收回 / 卸下重放。
+- 拖拽状态放 `uiStore`（不持久化）；拖拽过程中不做高频 React 重渲染；放下后统一 `renderAll()`。
+- 鱼缸尺寸变化（小 / 中 / 大）只影响百分比坐标的渲染尺寸，不需要迁移已保存的 `x` / `y`。
 
 ---
 

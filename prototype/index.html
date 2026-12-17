@@ -1230,17 +1230,6 @@ function findItem(id) {
   return null;
 }
 
-function slotCandidates(s) {
-  var t = s.tank, out = [];
-  if (t.heater) out.push({ key: 'heater', label: '加热棒' });
-  if (t.airPump) out.push({ key: 'airPump', label: '打氧泵' });
-  if (t.autoFeeder) out.push({ key: 'autoFeeder', label: '自动喂食器' });
-  return out;
-}
-function decorCandidates(s) {
-  return s.tank.decorations.map(function (d) { return { key: d.uid, label: DECOR[d.defId].name }; });
-}
-
 function plannedFishCount(s) {
   return s.tank.fish.length + (s.inventory.fishBags ? s.inventory.fishBags.length : 0);
 }
@@ -2144,28 +2133,6 @@ function openConfirm(title, text, onYes, yesLabel) {
   m.classList.remove('hidden');
   $('#cfNo').onclick = function () { m.classList.add('hidden'); };
   $('#cfYes').onclick = function () { m.classList.add('hidden'); onYes(); };
-}
-
-function openReplaceDialog(id, candidates) {
-  var item = findItem(id);
-  var m = $('#confirmModal');
-  var list = candidates.map(function (c) {
-    return '<button class="btn" data-replace="' + c.key + '">替换 ' + c.label + '</button>';
-  }).join('');
-  m.innerHTML = '<div class="modal small">' +
-    '<h3>槽位已满</h3>' +
-    '<p class="confirm-text">选择要用「' + item.def.name + '」替换的项（被替换的物品会回到背包，不会丢失）：</p>' +
-    '<div class="replace-list">' + list + '</div>' +
-    '<div class="modal-actions"><button class="btn" id="cfNo">取消</button></div>' +
-    '</div>';
-  m.classList.remove('hidden');
-  $$('#confirmModal [data-replace]').forEach(function (b) {
-    b.onclick = function () {
-      m.classList.add('hidden');
-      doBuy(id, { confirmed: true, replaceKey: b.dataset.replace });
-    };
-  });
-  $('#cfNo').onclick = function () { m.classList.add('hidden'); };
 }
 
 function handleTankDrop(kind, id, x, y) {
