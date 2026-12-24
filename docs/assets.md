@@ -4,6 +4,7 @@
 |---|---|
 | 对应设计 | [`design.md`](./design.md)（第 6 节 美术与音频方向）· [`art-style.md`](./art-style.md)（风格、tokens 与资产规格） |
 | 目标 | 给出一份**可商用、授权清晰、风格可控、体积小**的资源获取与自制方案 |
+| 自制流程 | 用 AI 自制素材的完整流程见 [`ai-art-workflow.md`](./ai-art-workflow.md) |
 | 原则 | 先自研 SVG / WebAudio，再考虑 CC0 素材与购买；所有外部素材必须记录来源与授权 |
 
 ---

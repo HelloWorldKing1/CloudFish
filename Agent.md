@@ -16,7 +16,8 @@
 2. `docs/data-interface.md` — 类型、引擎接口、商店/道具规则、存档格式、错误码
 3. `docs/architecture.md` — 分层、目录、渲染、存档、测试策略
 4. `docs/art-style.md` — 美术风格：tokens、组件视觉、动效时长、资产规格（实现 UI 前必读）
-5. `prototype/index.html` — 手感与界面参考（只作参考）
+5. `docs/ai-art-workflow.md` — AI 自制美术资源流程（制作 / 替换 SVG 时参考）
+6. `prototype/index.html` — 手感与界面参考（只作参考）
 
 发现文档与实现冲突时：**以设计文档为准**；若设计文档本身有误或需要变更，先改文档并说明理由，再改代码。
 

@@ -18,6 +18,7 @@
 | [`docs/architecture.md`](docs/architecture.md) | 技术架构：分层、目录、引擎、状态、渲染、存档、测试、部署 |
 | [`docs/data-interface.md`](docs/data-interface.md) | 数据接口：TypeScript 领域模型、配置、引擎 API、商店规则、道具、存档格式、云存档 API |
 | [`docs/art-style.md`](docs/art-style.md) | 美术风格指南：色彩 tokens、玻璃缸配方、鱼 / 造景 / 设备设定、动效与音频规范、资产规格 |
+| [`docs/ai-art-workflow.md`](docs/ai-art-workflow.md) | AI 自制美术资源方案：工具选型、prompt 模板、分层 SVG 重建流程、迭代与合规清单 |
 | [`docs/assets.md`](docs/assets.md) | 美术与音频资源方案：CC0 / OFL 素材来源、字体、音效、授权速查与 CREDITS 模板 |
 | [`Agent.md`](Agent.md) | 给 AI 编码 Agent 的工作指南：规则、不变量、常见任务配方 |
 | [`prototype/index.html`](prototype/index.html) | 单文件可交互原型（直接浏览器打开） |
